@@ -107,13 +107,13 @@ describe('net worth', () => {
       },
     })
   })
-  it('groups property, pensions and mortgages for the breakdown', () => {
+  it('groups property, vehicles, pensions and mortgages for the breakdown', () => {
     const house = acct({ id: 'house', account_type: 'property' })
     const car = acct({ id: 'car', account_type: 'vehicle' })
     const mortgage = acct({ id: 'mort', account_type: 'mortgage', is_liability: true })
     const pension = acct({ id: 'pen', account_type: 'pension', ownership: 'personal', owner_id: 'rob' })
     const [gbp] = netWorth([house, car, mortgage, pension], new Map([['house', 30_000_000], ['car', 500_000], ['mort', -20_000_000], ['pen', 1_000_000]]))
-    expect(gbp.byGroup.all).toEqual({ property: 30_525_000, loans: -20_000_000, pensions: 1_000_000 })
+    expect(gbp.byGroup.all).toEqual({ property: 30_000_000, vehicles: 500_000, loans: -20_000_000, pensions: 1_000_000 })
     expect(gbp.byGroup.rob).toEqual({ pensions: 1_000_000 })
   })
   it('keeps currencies separate', () => {
