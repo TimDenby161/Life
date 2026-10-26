@@ -22,7 +22,8 @@ describe('suggestAccount', () => {
     [row(null, 'Examplelife', 'Nina Pension', 'other'), 'pension', 'nina'],
     [row(null, 'NINA', 'LISA', 'other'), 'investment', 'nina'],
     [row(null, 'Homebank', 'Mortgage', 'other'), 'mortgage', null],
-    [row(null, '', 'House', 'summary'), 'other', null],
+    [row(null, '', 'House', 'summary'), 'property', null],
+    [row('Joint', 'Ford', 'Car'), 'vehicle', null],
   ])('%o', (r, type, owner) => {
     const s = suggestAccount(r, members)
     expect(s.account_type).toBe(type)
