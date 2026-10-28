@@ -155,3 +155,25 @@ describe('streaksFor', () => {
     expect(streaksFor(['2026-10-20'], '2026-10-22').current).toBe(0)
   })
 })
+
+describe('done together', () => {
+  const events = [
+    ev({ occurrence_id: 'w1', event_type: 'completed', completed_by: ROB, occurred_at: '2026-10-06T19:00:00Z' }),
+    // Nina ticked it, then it was changed to "we both did it".
+    ev({ occurrence_id: 'w2', event_type: 'completed', completed_by: NINA, occurred_at: '2026-10-13T19:00:00Z' }),
+    ev({ occurrence_id: 'w2', event_type: 'completed', completed_by: NINA, also_completed_by: ROB, occurred_at: '2026-10-13T19:00:00Z' }),
+  ]
+
+  it('credits both people while counting the task once', () => {
+    const stats = computeTaskStats(events, [], [ROB, NINA], range, '2026-10-31')
+    expect(stats.totalCompleted).toBe(2)
+    expect(stats.completedByPerson).toEqual({ [ROB]: 2, [NINA]: 1 })
+    expect(stats.completedShare).toEqual({ [ROB]: 67, [NINA]: 33 })
+    expect(stats.byCategory[0]).toMatchObject({ total: 2, byPerson: { [ROB]: 2, [NINA]: 1 } })
+  })
+
+  it('shows a shared task under either person filter', () => {
+    const stats = computeTaskStats(events, [], [ROB, NINA], { ...range, personId: NINA }, '2026-10-31')
+    expect(stats.totalCompleted).toBe(1)
+  })
+})
