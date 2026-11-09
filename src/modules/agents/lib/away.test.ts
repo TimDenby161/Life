@@ -1,6 +1,6 @@
 import type { CalendarEvent } from '@/modules/calendar/lib/grid'
 import { isAway, type CalEvent } from '../../../../supabase/functions/_shared/agents/calendar.ts'
-import { awayToday } from './away'
+import { awayToday, freeMinutesToday } from './away'
 
 const TODAY = '2026-11-07'
 const calendars = [{ id: 'rob', owner_id: 'rob' }, { id: 'nina', owner_id: 'nina' }, { id: 'shared', owner_id: null }]
@@ -30,5 +30,22 @@ describe('away today (agents)', () => {
     expect(isAway([cal('rob', '2026-11-07T09:00:00Z', '2026-11-07T10:00:00Z')], 'rob', TODAY, 'Europe/London')).toBe(false)
     expect(isAway([cal(null, '2026-11-07', '2026-11-08', true)], 'rob', TODAY, 'Europe/London')).toBe(false)
     expect(isAway([cal('rob', '2026-11-07', '2026-11-08', true)], 'rob', TODAY, 'Europe/London')).toBe(true)
+  })
+})
+
+describe('free time today (app)', () => {
+  const at = (hhmm: string) => new Date(`${TODAY}T${hhmm}:00`)
+  const work = { ...ev('rob', at('09:00').toISOString(), at('17:30').toISOString()), title: 'Work' } as CalendarEvent
+
+  it('is the time to 10pm less my own and shared events, and work never means away', () => {
+    const shared = ev('shared', at('19:00').toISOString(), at('20:00').toISOString())
+    expect(freeMinutesToday([work, shared], calendars, ['rob'], TODAY, at('06:00'))).toBe(15 * 60 - 510 - 60)
+    expect(freeMinutesToday([work], calendars, ['nina'], TODAY, at('20:00'))).toBe(120)
+    expect(awayToday([work], calendars, 'rob', TODAY)).toBe(false)
+  })
+
+  it('needs both free for Together', () => {
+    const nina = ev('nina', at('18:00').toISOString(), at('21:00').toISOString())
+    expect(freeMinutesToday([work, nina], calendars, ['rob', 'nina'], TODAY, at('17:00'))).toBe(30 + 60)
   })
 })
