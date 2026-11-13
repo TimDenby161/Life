@@ -1,6 +1,6 @@
 import type { CalendarEvent } from '@/modules/calendar/lib/grid'
 import { isAway, type CalEvent } from '../../../../supabase/functions/_shared/agents/calendar.ts'
-import { awayToday, freeMinutesToday, workMinutesToday } from './away'
+import { awayToday, freeMinutesToday, withoutWork, workMinutesToday } from './away'
 
 const TODAY = '2026-11-07'
 const calendars = [{ id: 'rob', owner_id: 'rob' }, { id: 'nina', owner_id: 'nina' }, { id: 'shared', owner_id: null }]
@@ -67,5 +67,21 @@ describe('hidden events (app)', () => {
     expect(workMinutesToday([work], calendars, 'rob', TODAY, at('14:00'))).toBe(210)
     expect(freeMinutesToday([work], calendars, ['rob'], TODAY, at('14:00'))).toBe(8 * 60 - 210)
     expect(awayToday([dayOut], calendars, 'rob', TODAY)).toBe(false)
+  })
+})
+
+describe('off work today', () => {
+  const at = (hhmm: string) => new Date(`${TODAY}T${hhmm}:00`)
+  const timed = (calendarId: string, title: string) => ({ ...ev(calendarId, at('09:00').toISOString(), at('17:00').toISOString()), title }) as CalendarEvent
+
+  it('frees my work hours but keeps everything else, and Nina’s work', () => {
+    const mine = timed('rob', 'Work')
+    const dentist = { ...timed('rob', 'Dentist'), id: 'dentist' } as CalendarEvent
+    const hers = timed('nina', 'Work')
+    const events = [mine, dentist, hers]
+    expect(withoutWork(events, calendars, 'rob')).toEqual([dentist, hers])
+    const noon = at('12:00')
+    expect(freeMinutesToday(withoutWork([mine], calendars, 'rob'), calendars, ['rob'], TODAY, noon)).toBe(freeMinutesToday([], calendars, ['rob'], TODAY, noon))
+    expect(workMinutesToday(withoutWork([mine], calendars, 'rob'), calendars, 'rob', TODAY, noon)).toBe(0)
   })
 })
