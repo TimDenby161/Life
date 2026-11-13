@@ -1,82 +1,136 @@
 import { describe, expect, it } from 'vitest'
-import { calendarExercise, draftWeek, joinDay } from './weekPlan'
+import { classify, type ExerciseName, type Person, TT_MATCH, TT_TOURNAMENT, weekBoxes } from './weekPlan'
 
-const days = (cells: ReturnType<typeof draftWeek>, owner: string | null, activity: string) =>
-  cells.filter((c) => c.owner === owner && c.activity === activity).map((c) => c.day)
+// The week of Mon 9 Nov 2026; "today" is Friday 13th.
+const days = ['2026-11-09', '2026-11-10', '2026-11-11', '2026-11-12', '2026-11-13', '2026-11-14', '2026-11-15']
+const today = '2026-11-13'
+const rob: Person = { id: 'rob', name: 'Rob', goals: [] }
+const nina: Person = { id: 'nina', name: 'Nina', goals: [] }
+const owners = new Map<string, string | null>([['rob-cal', 'rob'], ['nina-cal', 'nina'], ['shared', null]])
+const names: ExerciseName[] = [
+  { owner_id: 'rob', phrase: 'RV1', activity: TT_MATCH },
+  { owner_id: 'rob', phrase: 'Falcons', activity: TT_MATCH },
+  { owner_id: 'rob', phrase: 'Hillside', activity: TT_MATCH },
+  { owner_id: 'rob', phrase: 'Riverside', activity: TT_TOURNAMENT },
+]
+const ev = (title: string, start: string, calendarId = 'rob-cal', allDay = false) => ({ title, start, allDay, calendarId })
+const timsCalendar = [
+  ev('Work AM', '2026-11-09T08:00:00Z'),
+  ev('Padel with Lewis', '2026-11-09T19:15:00Z'),
+  ev('Mandarin', '2026-11-11T17:00:00Z'),
+  ev('Falcons B Home', '2026-11-11T19:30:00Z'),
+  ev('England vs Croatia', '2026-11-12T19:45:00Z'),
+  ev('Coaching', '2026-11-14T12:00:00Z'),
+  ev('Riverside 1*', '2026-11-15T09:30:00Z'),
+]
+const acts = (items: { activity: string }[]) => items.map((i) => i.activity)
 
-describe('draftWeek', () => {
-  it('spreads sessions across the week', () => {
-    const cells = draftWeek([{ id: 'rob', goals: [{ name: 'Gym', times: 3 }] }])
-    const d = days(cells, 'rob', 'Gym')
-    expect(d).toHaveLength(3)
-    // No two on neighbouring days.
-    for (let i = 1; i < d.length; i++) expect(d[i] - d[i - 1]).toBeGreaterThan(1)
+describe('classify', () => {
+  it('knows remembered names, star tournaments, goals and exercise words', () => {
+    expect(classify('RV1', 'rob', names, [])).toBe(TT_MATCH)
+    expect(classify('Falcons B Home', 'rob', names, [])).toBe(TT_MATCH)
+    expect(classify('Riverside 1*', 'rob', names, [])).toBe(TT_TOURNAMENT)
+    expect(classify('Bristol 2 star', 'rob', [], [])).toBe(TT_TOURNAMENT)
+    expect(classify('Parkrun', 'rob', [], ['Run'])).toBe('Run')
+    expect(classify('Padel with Lewis', 'rob', [], [])).toBe('Padel with Lewis')
   })
 
-  it('leaves optional goals out and keeps different activities on different days when it can', () => {
-    const cells = draftWeek([{ id: 'rob', goals: [{ name: 'Gym', times: 3 }, { name: 'Run', times: 2 }, { name: 'Swim', times: 1, optional: true }] }])
-    expect(days(cells, 'rob', 'Swim')).toEqual([])
-    const all = cells.map((c) => c.day)
-    expect(new Set(all).size).toBe(5)
+  it('leaves out what is not exercise, and what you said is not', () => {
+    for (const t of ['England vs Croatia', 'Surrey', 'Coaching', 'Mandarin', 'Travel']) expect(classify(t, 'rob', names, [])).toBeUndefined()
+    expect(classify('Gym induction', 'rob', [{ owner_id: null, phrase: 'Gym induction', activity: null }], [])).toBeNull()
   })
 
-  it('puts a shared activity in Together and the rest in each column', () => {
-    const cells = draftWeek([
-      { id: 'rob', goals: [{ name: 'Run', times: 2 }, { name: 'Gym', times: 3 }] },
-      { id: 'nina', goals: [{ name: 'run', times: 1 }, { name: 'Yoga', times: 2 }] },
-    ])
-    expect(days(cells, null, 'Run')).toHaveLength(1)
-    expect(days(cells, 'rob', 'Run')).toHaveLength(1)
-    expect(days(cells, 'nina', 'run')).toHaveLength(0)
-    expect(days(cells, 'nina', 'Yoga')).toHaveLength(2)
-    // Rob's own run isn't on the day of the joint one.
-    expect(days(cells, 'rob', 'Run')[0]).not.toBe(days(cells, null, 'Run')[0])
+  it("only uses a person's names on their own calendar", () => {
+    expect(classify('Hillside', 'nina', names, [])).toBeUndefined()
+  })
+})
+
+describe('weekBoxes', () => {
+  it("puts Rob's matches and the tournament in his column, and nothing for work or football on TV", () => {
+    const week = weekBoxes({ days, today, people: [rob, nina], events: timsCalendar, owners, names })
+    expect(acts(week[0].people.rob)).toEqual(['Padel with Lewis'])
+    expect(week[2].people.rob).toEqual([{ activity: TT_MATCH, source: 'calendar', title: 'Falcons B Home' }])
+    expect(week[3].people.rob).toEqual([])
+    expect(week[6].people.rob).toEqual([{ activity: TT_TOURNAMENT, source: 'calendar', title: 'Riverside 1*' }])
+    expect(week[2].unknown.map((u) => u.title)).toEqual(['Mandarin'])
   })
 
-  it('caps at seven a week', () => {
-    expect(draftWeek([{ id: 'rob', goals: [{ name: 'Walk', times: 9 }] }])).toHaveLength(7)
+  it('shows something done together once, across both', () => {
+    const week = weekBoxes({
+      days, today, people: [rob, nina],
+      saved: [{ day: today, owner_id: null, activity: 'Padel' }],
+    })
+    expect(week[4].both).toEqual([{ activity: 'Padel', source: 'you' }])
+    expect(week[4].people.rob).toEqual([])
+    expect(week[4].people.nina).toEqual([])
+  })
+
+  it('merges the same exercise in both calendars, and a shared calendar goes on both', () => {
+    const week = weekBoxes({
+      days, today, people: [rob, nina], owners,
+      events: [ev('Yoga', '2026-11-10T07:00:00Z'), ev('Yoga', '2026-11-10T07:00:00Z', 'nina-cal'), ev('Parkrun', '2026-11-14', 'shared', true)],
+    })
+    expect(acts(week[1].both)).toEqual(['Yoga'])
+    expect(week[1].people.rob).toEqual([])
+    expect(acts(week[5].both)).toEqual(['Parkrun'])
+  })
+
+  it('the coach fills what is left of the goals, from today on, never on a match day or the day before a tournament', () => {
+    const week = weekBoxes({ days, today, people: [{ ...rob, goals: [{ name: 'Gym', times: 1 }] }, nina], events: timsCalendar, owners, names })
+    const coach = week.flatMap((w, i) => w.people.rob.filter((x) => x.source === 'coach').map(() => i))
+    expect(coach.every((d) => d >= 4)).toBe(true)
+    expect(coach).not.toContain(5) // Saturday, before the Sunday tournament, is last choice
+    expect(coach).not.toContain(6) // tournament day
+    expect(coach).toEqual([4])
+  })
+
+  it('uses Saturday when there is nothing else left', () => {
+    const week = weekBoxes({ days, today, people: [{ ...rob, goals: [{ name: 'Gym', times: 2 }] }], events: timsCalendar, owners, names })
+    expect(week.flatMap((w, i) => (w.people.rob.some((x) => x.source === 'coach') ? [i] : []))).toEqual([4, 5])
+  })
+
+  it('counts sessions already in the week towards the goal', () => {
+    const week = weekBoxes({
+      days, today, people: [{ ...rob, goals: [{ name: 'Table tennis', times: 2 }] }], events: timsCalendar, owners, names,
+    })
+    // The Falcons match and the tournament make two.
+    expect(week.flatMap((w) => w.people.rob).filter((x) => x.source === 'coach')).toEqual([])
+  })
+
+  it('puts a goal you share on both, once', () => {
+    const run = { name: 'Run', times: 1 }
+    const week = weekBoxes({ days, today, people: [{ ...rob, goals: [run] }, { ...nina, goals: [run] }] })
+    const both = week.flatMap((w) => w.both)
+    expect(both).toEqual([{ activity: 'Run', source: 'coach' }])
+    expect(week.flatMap((w) => [...w.people.rob, ...w.people.nina])).toEqual([])
+  })
+
+  it('keeps the coach off a box you set, Rest included, and counts logged exercise', () => {
+    const week = weekBoxes({
+      days, today, people: [{ ...rob, goals: [{ name: 'Gym', times: 2 }] }],
+      saved: [{ day: '2026-11-13', owner_id: 'rob', activity: null }],
+      logged: [{ user_id: 'rob', description: 'Gym', started_at: '2026-11-10T18:00:00Z' }],
+    })
+    expect(week[1].people.rob).toEqual([{ activity: 'Gym', source: 'logged' }])
+    expect(week[4].people.rob).toEqual([])
+    expect(week.flatMap((w, i) => (w.people.rob.some((x) => x.source === 'coach') ? [i] : []))).toEqual([5])
+  })
+
+  it('a calendar entry and the same thing set by hand show once', () => {
+    const week = weekBoxes({
+      days, today, people: [rob], events: [ev('Gym', '2026-11-13T18:00:00Z')], owners,
+      saved: [{ day: today, owner_id: 'rob', activity: 'Gym, Stretch' }],
+    })
+    expect(week[4].people.rob).toEqual([{ activity: 'Gym', source: 'calendar' }, { activity: 'Stretch', source: 'you' }])
+  })
+
+  it('suggests at most one session a day, and Rob\'s tournament leaves Nina\'s days alone', () => {
+    const week = weekBoxes({
+      days, today, owners, names, events: timsCalendar,
+      people: [{ ...rob, goals: [{ name: 'Gym', times: 3 }, { name: 'Run', times: 2 }] }, { ...nina, goals: [{ name: 'Yoga', times: 2 }] }],
+    })
+    for (const w of week) expect(w.people.rob.filter((x) => x.source === 'coach').length).toBeLessThanOrEqual(1)
+    expect(week.flatMap((w, i) => (w.people.nina.some((x) => x.source === 'coach') ? [i] : []))).toEqual([4, 6])
   })
 })
 
-describe('joinDay', () => {
-  it('joins two on one day', () => {
-    expect(joinDay([{ day: 0, owner: 'a', activity: 'Gym' }, { day: 0, owner: 'a', activity: 'Run' }])).toEqual([{ day: 0, owner: 'a', activity: 'Gym, Run' }])
-  })
-})
-
-describe('calendarExercise', () => {
-  const days = ['2026-11-16', '2026-11-17', '2026-11-18', '2026-11-19', '2026-11-20', '2026-11-21', '2026-11-22']
-  const owners = new Map<string, string | null>([['rob-cal', 'rob'], ['shared', null]])
-  const people = [
-    { id: 'rob', name: 'Rob', goals: [{ name: 'Gym', times: 3 }] },
-    { id: 'nina', name: 'Nina', goals: [{ name: 'Yoga', times: 2 }] },
-  ]
-  const ev = (title: string, start: string, calendarId = 'rob-cal', allDay = false) => ({ title, start, allDay, calendarId })
-
-  it('puts exercise on its owner, shared ones on Together or the person named', () => {
-    const cells = calendarExercise(
-      [
-        ev('Gym', '2026-11-16T18:00:00'),
-        ev('Dentist', '2026-11-17T09:00:00'),
-        ev('Yoga with Nina', '2026-11-18T07:00:00', 'shared'),
-        ev('Parkrun', '2026-11-21', 'shared', true),
-        ev('Work', '2026-11-19T09:00:00'),
-      ],
-      owners,
-      people,
-      days,
-    )
-    expect(cells).toEqual([
-      { day: 0, owner: 'rob', activity: 'Gym' },
-      { day: 2, owner: 'nina', activity: 'Yoga' },
-      { day: 5, owner: null, activity: 'Parkrun' },
-    ])
-  })
-
-  it('counts towards the goals when drafting, and steers off booked days', () => {
-    const booked = [{ day: 0, owner: 'rob', activity: 'Gym' }]
-    const cells = draftWeek([{ id: 'rob', goals: [{ name: 'Gym', times: 3 }] }], booked)
-    expect(cells).toHaveLength(2)
-    expect(cells.map((c) => c.day)).not.toContain(0)
-  })
-})
