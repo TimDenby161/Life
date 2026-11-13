@@ -44,6 +44,13 @@ describe('daily ideas: which areas and what Claude is told', () => {
     expect(areasFree(src, ROB)).toHaveLength(9)
   })
 
+  it('offers only the areas each person has chosen', () => {
+    const ninas = ['finance', 'wedding', 'meals', 'holidays', 'shopping', 'health', 'people', 'languages']
+    expect(areasFree({ openIdeas: [] }, NINA, ninas)).toEqual(ninas)
+    expect(areasFree({ openIdeas: [{ assignee_id: NINA, ai_area: 'people' }] }, NINA, ninas)).not.toContain('people')
+    expect(areasFree({ openIdeas: [] }, NINA, [])).toEqual([])
+  })
+
   it('gives each area plain facts: theirs and shared things only, and nothing about health', () => {
     const facts = areaFacts(
       {
