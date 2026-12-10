@@ -4,7 +4,7 @@ import { toast } from 'sonner'
 import { ErrorState, ListSkeleton } from '@/components/states'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
+import { Input, NativeSelect } from '@/components/ui/input'
 import { Checkbox } from '@/components/ui/misc'
 import { formatDay, todayISO } from '@/lib/dates'
 import { parseMoney, toMoneyInput } from '@/lib/money'
@@ -27,6 +27,7 @@ import {
 } from '../api'
 import { money } from '../lib/money'
 import { MAX_AREA_CHARS, venueSearchTitle, waitingAreas } from '../lib/venueSearch'
+import { VENUE_STAGES, estimateText, sortByStage } from '../lib/venueStage'
 
 const onError = (e: unknown) => toast.error(getErrorMessage(e))
 
@@ -137,7 +138,8 @@ function Jobs() {
 
 /**
  * Venues either of you is looking at, or Claude found: a name and a link, who
- * found it, and whether you've been. Adding one shows in the feed. "Find more"
+ * found it, what it costs (a "~" guess until the real price is typed) and how
+ * far along you are with it. Adding one shows in the feed. "Find more"
  * asks Claude to search an area (a wedding job its morning run picks up).
  * Stacks on a phone: name and note wrap rather than cut off.
  */
@@ -236,18 +238,23 @@ export function Venues() {
         {venues.isPending ? (
           <ListSkeleton rows={2} />
         ) : venues.data.length ? (
+          <>
+          {venues.data.some((v) => v.price_minor == null && v.estimate_minor != null) ? (
+            <p className="text-xs text-muted-foreground">~ is a guess (80 day, 100 evening, midweek, all-in), not a quote. Tap it to put in the real price.</p>
+          ) : null}
           <ul className="divide-y">
-            {venues.data.map((v) => (
+            {sortByStage(venues.data).map((v) => (
               <VenueRow
                 key={v.id}
                 venue={v}
                 by={v.created_by === me.id ? null : v.created_by ? (member(v.created_by)?.display_name ?? null) : 'Claude'}
-                onVisited={() => update.mutate({ id: v.id, patch: { visited: !v.visited } }, { onError })}
+                onStage={(stage) => update.mutate({ id: v.id, patch: { stage } }, { onError })}
                 onPrice={(price_minor) => update.mutate({ id: v.id, patch: { price_minor } }, { onError })}
                 onDelete={() => del.mutate(v.id, { onError })}
               />
             ))}
           </ul>
+          </>
         ) : (
           <p className="py-2 text-sm text-muted-foreground">Add venues you like, with a link. The other person sees them straight away.</p>
         )}
@@ -259,18 +266,19 @@ export function Venues() {
 function VenueRow({
   venue: v,
   by,
-  onVisited,
+  onStage,
   onPrice,
   onDelete,
 }: {
   venue: Venue
   by: string | null
-  onVisited: () => void
+  onStage: (stage: string) => void
   onPrice: (minor: number | null) => void
   onDelete: () => void
 }) {
+  const out = v.stage === 'ruled_out'
   return (
-    <li className="flex items-start gap-1 py-2 text-sm">
+    <li className={cn('flex items-start gap-1 py-2 text-sm', out && 'opacity-60')}>
       <span className="min-w-0 flex-1 py-1">
         <span className="block break-words">
           {v.url ? (
@@ -284,19 +292,20 @@ function VenueRow({
           {by ? <span className="text-xs text-muted-foreground"> · {by}</span> : null}
         </span>
         {v.note ? <span className="mt-0.5 block break-words text-xs text-muted-foreground">{v.note}</span> : null}
+        <NativeSelect
+          aria-label={`Stage with ${v.name}`}
+          className={cn('mt-1 h-8 w-auto py-0 pl-2 text-xs', v.stage === 'todo' ? 'text-muted-foreground' : v.stage === 'booked' ? 'text-success' : 'font-medium')}
+          value={v.stage}
+          onChange={(e) => onStage(e.target.value)}
+        >
+          {VENUE_STAGES.map((s) => (
+            <option key={s.value} value={s.value}>
+              {s.label}
+            </option>
+          ))}
+        </NativeSelect>
       </span>
-      <VenuePrice name={v.name} price={v.price_minor ?? null} onSave={onPrice} />
-      <Button
-        size="sm"
-        variant={v.visited ? 'secondary' : 'ghost'}
-        className={cn('h-9 shrink-0 rounded-full px-2.5 text-xs sm:h-8', v.visited ? 'text-success' : 'text-muted-foreground')}
-        aria-pressed={v.visited}
-        aria-label={`Visited ${v.name}`}
-        onClick={onVisited}
-      >
-        <CheckCircle2 className={cn('size-4', !v.visited && 'opacity-40')} aria-hidden />
-        <span className="hidden sm:inline">Visited</span>
-      </Button>
+      <VenuePrice name={v.name} price={v.price_minor ?? null} estimate={v.estimate_minor ?? null} onSave={onPrice} />
       <Button size="icon" variant="ghost" className="size-9 shrink-0 text-muted-foreground sm:size-8" aria-label={`Remove ${v.name}`} onClick={onDelete}>
         <X />
       </Button>
@@ -306,9 +315,10 @@ function VenueRow({
 
 /**
  * What a venue costs, in whole pounds: tap to type it, saved on leaving the
- * box (or Enter); emptied clears it. "£?" until someone puts one in.
+ * box (or Enter); emptied clears it. Until someone puts one in it shows the
+ * guess, muted with a "~", or "£?" when there's no guess either.
  */
-function VenuePrice({ name, price, onSave }: { name: string; price: number | null; onSave: (minor: number | null) => void }) {
+function VenuePrice({ name, price, estimate, onSave }: { name: string; price: number | null; estimate: number | null; onSave: (minor: number | null) => void }) {
   const [text, setText] = useState<string | null>(null)
   const save = () => {
     if (text === null) return
@@ -342,10 +352,12 @@ function VenuePrice({ name, price, onSave }: { name: string; price: number | nul
       size="sm"
       variant="ghost"
       className={cn('h-9 shrink-0 px-2 text-xs tabular sm:h-8', price == null ? 'text-muted-foreground' : 'font-medium')}
-      aria-label={price == null ? `Add the price of ${name}` : `Price of ${name}: ${money(price)}`}
+      aria-label={
+        price != null ? `Price of ${name}: ${money(price)}` : estimate != null ? `Guess for ${name}: ${money(estimate)}. Add the real price` : `Add the price of ${name}`
+      }
       onClick={() => setText(price == null ? '' : toMoneyInput(price).replace(/\.00$/, ''))}
     >
-      {price == null ? '£?' : money(price)}
+      {price != null ? money(price) : estimate != null ? <span className="italic">{estimateText(estimate)}</span> : '£?'}
     </Button>
   )
 }

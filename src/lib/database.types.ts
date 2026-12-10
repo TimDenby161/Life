@@ -4206,11 +4206,13 @@ export type Database = {
         Row: {
           created_at: string
           created_by: string | null
+          estimate_minor: number | null
           household_id: string
           id: string
           name: string
           note: string | null
           price_minor: number | null
+          stage: string
           updated_at: string
           url: string | null
           visited: boolean
@@ -4218,11 +4220,13 @@ export type Database = {
         Insert: {
           created_at?: string
           created_by?: string | null
+          estimate_minor?: number | null
           household_id: string
           id?: string
           name: string
           note?: string | null
           price_minor?: number | null
+          stage?: string
           updated_at?: string
           url?: string | null
           visited?: boolean
@@ -4230,11 +4234,13 @@ export type Database = {
         Update: {
           created_at?: string
           created_by?: string | null
+          estimate_minor?: number | null
           household_id?: string
           id?: string
           name?: string
           note?: string | null
           price_minor?: number | null
+          stage?: string
           updated_at?: string
           url?: string | null
           visited?: boolean

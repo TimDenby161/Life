@@ -4,7 +4,7 @@
 -- Run with: npm run test:db   (requires the local stack: supabase start)
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(10);
+select plan(14);
 
 create function pg_temp.as_user(p_id uuid) returns void language plpgsql as $$
 begin
@@ -36,6 +36,11 @@ select is((select visited from wedding_venues), true, 'the partner sees it and c
 update wedding_venues set price_minor = 1250000;
 select is((select price_minor from wedding_venues), 1250000::bigint, 'and can put in what it costs');
 select throws_ok($$update wedding_venues set price_minor = -1$$, '23514', null, 'a price is never negative');
+select is((select stage from wedding_venues), 'todo', 'a new venue starts to be contacted');
+update wedding_venues set stage = 'emailed', estimate_minor = 1700000;
+select is((select stage || ' ' || estimate_minor from wedding_venues), 'emailed 1700000', 'either of you moves it along and puts in a guess');
+select throws_ok($$update wedding_venues set stage = 'maybe'$$, '23514', null, 'only the known stages');
+select throws_ok($$update wedding_venues set estimate_minor = -1$$, '23514', null, 'a guess is never negative');
 
 select pg_temp.as_user(current_setting('t.out')::uuid);
 select is((select count(*)::int from wedding_venues), 0, 'an outsider sees none of it');
