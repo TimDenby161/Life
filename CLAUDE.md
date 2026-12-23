@@ -23,6 +23,7 @@ Local logins (seed only): `rob@life.local`, `nina@life.local`, `outsider@life.lo
 
 ## Rules that matter
 
+- **This repo is public.** Never put the household's real details in it: names, amounts, goals, health, trips, employers, clubs, sheet or plan links. That covers migrations, seeds, tests, comments, docs and commit messages. The people here are Rob and Nina, who are made up. Real data goes in through the app, never a migration.
 - Security lives in Postgres. Every table has RLS keyed on `is_household_member(household_id)`; child tables use composite FKs `(parent_id, household_id)`. Never rely on hiding UI. New table means RLS, explicit column grants, a pgTAP test, and adding it to the realtime publication and `REALTIME_TABLES` if clients should sync (`src/test/security.test.ts` enforces this).
 - Supabase grants nothing by default here (`alter default privileges ... revoke`). Grant columns explicitly; computed/trusted columns (`created_by`, status, history) are not client-writable.
 - Task completion only goes through `complete_task_occurrence` / `skip_task_occurrence` / `reopen_task_occurrence`. `task_completion_events` is append-only history; statistics come from it (`src/modules/tasks/lib/stats.ts`).

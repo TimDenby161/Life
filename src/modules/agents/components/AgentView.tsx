@@ -6,7 +6,7 @@ import { toast } from 'sonner'
 import { EmptyState, QueryState } from '@/components/states'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { formatDayInline as day, todayLabel } from '@/lib/dates'
+import { formatDayInline as day, todayISO, todayLabel } from '@/lib/dates'
 import { AddTask, TopJobsCard } from '@/modules/dashboard/DashboardPage'
 import { MorningRunSummary } from './MorningRunSummary'
 import { FinanceOverview } from '@/modules/finances/components/FinanceOverview'
@@ -17,7 +17,7 @@ import { ExerciseWeek } from '@/modules/health/components/ExerciseWeek'
 import type { BriefingContent } from '../../../../supabase/functions/_shared/agents/chiefOfStaff.ts'
 import { agentById } from '../../../../supabase/functions/_shared/agents/registry.ts'
 import { OBSERVATION_KINDS } from '../../../../supabase/functions/_shared/agents/types.ts'
-import { type Suggestion, useAgentRuns, useLatestBriefing, useRunAgent, useSuggestions } from '../api'
+import { type Suggestion, useAgentRuns, useLatestBriefing, useRunAgent, useSuggestions, useTrips } from '../api'
 import type { PageAgent } from '../pageAgents'
 import { AgentFlags } from './AgentFlags'
 import { SuggestionCard } from './SuggestionCard'
@@ -51,8 +51,10 @@ export function inBrowser(href: string, userAgent = navigator.userAgent): string
   return ios && href.startsWith('https://') ? `x-safari-${href}` : href
 }
 
-/** Pinned links at the top of Home. */
-const HOME_LINKS = [{ label: 'Portugal', href: 'https://claude.ai/artifact/example', icon: MapIcon }]
+/** The next trip you're going on that has a plan page: pinned at the top of Home. */
+export function nextTripPlan<T extends { ends_on: string; starts_on: string; confirmed: boolean; plan_url: string | null }>(trips: readonly T[], today: string): T | undefined {
+  return trips.filter((t) => t.confirmed && t.plan_url && t.ends_on >= today).sort((a, b) => a.starts_on.localeCompare(b.starts_on))[0]
+}
 
 /**
  * Home, sized to fit a phone screen: the news, the rest of today's calendar beside pinned links, the jobs I can
@@ -61,6 +63,8 @@ const HOME_LINKS = [{ label: 'Portugal', href: 'https://claude.ai/artifact/examp
  */
 function HomeToday() {
   const [adding, setAdding] = useState(false)
+  const trips = useTrips()
+  const next = nextTripPlan(trips.data ?? [], todayISO())
   return (
     <div className="grid grid-cols-1 gap-3">
       <TopNews max={3} compact />
@@ -68,18 +72,17 @@ function HomeToday() {
         <div className="min-w-0 flex-1">
           <TodayCalendar max={3} compact />
         </div>
-        {HOME_LINKS.map(({ label, href, icon: Icon }) => (
+        {next?.plan_url ? (
           <a
-            key={href}
-            href={inBrowser(href)}
+            href={inBrowser(next.plan_url)}
             target="_blank"
             rel="noreferrer noopener"
             className="grid w-20 shrink-0 place-content-center justify-items-center gap-1 rounded-xl border bg-card p-2 text-center text-xs font-medium leading-tight shadow-[0_1px_2px_rgb(0_0_0/0.03)] hover:bg-muted/60"
           >
-            <Icon className="size-5 text-primary" />
-            {label}
+            <MapIcon className="size-5 text-primary" />
+            {next.name}
           </a>
-        ))}
+        ) : null}
       </div>
       {adding ? <AddTask onAdded={() => setAdding(false)} /> : null}
       <TopJobsCard

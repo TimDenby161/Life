@@ -34,7 +34,7 @@ describe('WhoDidIt', () => {
         <WhoDidIt title="Bins out" onComplete={onComplete} />
       </div>,
     )
-    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['S', 'T', 'B'])
+    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['N', 'R', 'B'])
     await userEvent.click(screen.getByRole('button', { name: 'Rob did Bins out' }))
     expect(onComplete).toHaveBeenLastCalledWith('rob', null)
     await userEvent.click(screen.getByRole('button', { name: 'We both did Bins out' }))
@@ -46,6 +46,6 @@ describe('WhoDidIt', () => {
 describe('WhoDidIt on a one-person task', () => {
   it('only offers the owner', () => {
     render(<WhoDidIt title="Table tennis" ownerId="rob" onComplete={vi.fn()} />)
-    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['T'])
+    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['R'])
   })
 })
