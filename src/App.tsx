@@ -7,11 +7,12 @@ import { AppShell } from '@/components/layout/AppShell'
 import { ErrorState } from '@/components/states'
 import { ThemeProvider, useTheme } from '@/components/ThemeProvider'
 import { Button } from '@/components/ui/button'
-import { isConfigured } from '@/lib/env'
+import { isConfigured, signupsOpen } from '@/lib/env'
 import { createQueryClient } from '@/lib/queryClient'
 import { supabase } from '@/lib/supabase'
 import { AgentShell } from '@/modules/agents/components/AgentShell'
 import { PAGE_AGENTS } from '@/modules/agents/pageAgents'
+import { WelcomePage } from '@/modules/areas/WelcomePage'
 import { AuthLayout } from '@/modules/auth/AuthLayout'
 import { AuthProvider, useAuth } from '@/modules/auth/AuthProvider'
 import { LoginPage } from '@/modules/auth/LoginPage'
@@ -60,7 +61,7 @@ function HouseholdGate() {
       </AuthLayout>
     )
   }
-  if (!query.data) return <NoHousehold />
+  if (!query.data) return signupsOpen ? <WelcomePage /> : <NoHousehold />
   return (
     <HouseholdProvider data={query.data}>
       <AppShell>

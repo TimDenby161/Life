@@ -81,8 +81,9 @@ export async function savePicks(db: SupabaseClient, householdId: string, ctx: Ta
   return picks.length
 }
 
+/** Only trusted households: what a stranger who signed up types never reaches the owner's Claude. */
 export async function routineInput(db: SupabaseClient, now: Date) {
-  const { data: households, error } = await db.from('households').select('id, timezone')
+  const { data: households, error } = await db.from('households').select('id, timezone').eq('trusted', true)
   if (error) throw new Error(error.message)
   const tabs: { key: string; name: string; input: unknown }[] = []
   const news: { key: string; headlines: unknown }[] = []
@@ -173,7 +174,7 @@ function ideaAreas(ctx: TaskContext, src: AreaSource, weddingCategory: string | 
 export async function routineSaveIdeas(db: SupabaseClient, body: { key?: unknown; items?: unknown }, now: Date) {
   const [householdId, kind, date] = typeof body.key === 'string' ? body.key.split(':') : []
   if (!householdId || kind !== 'ideas' || !date) return { status: 'error', message: 'Unknown key.' }
-  const { data: household, error } = await db.from('households').select('id, timezone').eq('id', householdId).maybeSingle()
+  const { data: household, error } = await db.from('households').select('id, timezone').eq('id', householdId).eq('trusted', true).maybeSingle()
   if (error) throw new Error(error.message)
   if (!household) return { status: 'error', message: 'Unknown key.' }
   const prefs = await loadPrefs(db, householdId)
@@ -191,7 +192,7 @@ export async function routineSaveIdeas(db: SupabaseClient, body: { key?: unknown
 export async function routineSave(db: SupabaseClient, body: { key?: unknown; picks?: unknown }, now: Date) {
   const [householdId, view, date] = typeof body.key === 'string' ? body.key.split(':') : []
   if (!householdId || !view || !date) return { status: 'error', message: 'Unknown key.' }
-  const { data: household, error } = await db.from('households').select('id, timezone').eq('id', householdId).maybeSingle()
+  const { data: household, error } = await db.from('households').select('id, timezone').eq('id', householdId).eq('trusted', true).maybeSingle()
   if (error) throw new Error(error.message)
   if (!household) return { status: 'error', message: 'Unknown key.' }
   const ctx = await contextFor(db, household as Household, now)
@@ -206,7 +207,7 @@ export async function routineSave(db: SupabaseClient, body: { key?: unknown; pic
 export async function routineSaveNews(db: SupabaseClient, body: { key?: unknown; items?: unknown }, now: Date) {
   const [householdId, kind, date] = typeof body.key === 'string' ? body.key.split(':') : []
   if (!householdId || kind !== 'news' || !date) return { status: 'error', message: 'Unknown key.' }
-  const { data: household, error } = await db.from('households').select('id, timezone').eq('id', householdId).maybeSingle()
+  const { data: household, error } = await db.from('households').select('id, timezone').eq('id', householdId).eq('trusted', true).maybeSingle()
   if (error) throw new Error(error.message)
   if (!household) return { status: 'error', message: 'Unknown key.' }
   if (localNow(now, (household as Household).timezone).date !== date) return { status: 'error', message: 'Those headlines are from another day.' }
@@ -225,7 +226,7 @@ export async function routineSaveNews(db: SupabaseClient, body: { key?: unknown;
 export async function routineSaveWork(db: SupabaseClient, body: { key?: unknown; items?: unknown }, now: Date) {
   const [householdId, kind, date] = typeof body.key === 'string' ? body.key.split(':') : []
   if (!householdId || kind !== 'work' || !date) return { status: 'error', message: 'Unknown key.' }
-  const { data: household, error } = await db.from('households').select('id, timezone').eq('id', householdId).maybeSingle()
+  const { data: household, error } = await db.from('households').select('id, timezone').eq('id', householdId).eq('trusted', true).maybeSingle()
   if (error) throw new Error(error.message)
   if (!household) return { status: 'error', message: 'Unknown key.' }
   const prefs = await loadPrefs(db, householdId)

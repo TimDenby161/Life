@@ -8,8 +8,8 @@ not in a public issue. This is a private two-person app, so expect a reply withi
 
 ## What there is to protect
 
-Life is a single-page app (GitHub Pages) over Supabase. Accounts are invited, not open, and
-everything the app stores belongs to one household. All protection lives in Postgres, never in
+Life is a single-page app (GitHub Pages) over Supabase. Accounts are invited unless
+sign-ups are opened (Supabase Auth's switch, off by default), and everything the app stores belongs to one household. All protection lives in Postgres, never in
 hidden UI:
 
 - **Row level security on every table**, keyed on `is_household_member(household_id)`; child
@@ -22,6 +22,10 @@ hidden UI:
   membership themselves.
 - **Edge Functions** read one household at a time; the service-role key and Google and Anthropic
   keys are Edge Function secrets, never in the frontend (`VITE_*` values are public by design).
+- **A household someone opened by signing up isn't trusted** (`households.trusted`, not client
+  writable). Triggers and the functions keep it off what is shared or paid for: the Google service
+  account (which can read any calendar or sheet shared with it), Claude's calls and the morning
+  routine (`43_sign_up.test.sql`, `src/test/sign-up-guard.test.ts`).
 - **AI only suggests**: agents write through fixed RPCs and never send, book or pay.
 
 The guards are tested on every push: `src/test/security.test.ts` (static checks of the

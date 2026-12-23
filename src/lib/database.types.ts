@@ -1670,6 +1670,7 @@ export type Database = {
           id: string
           name: string
           timezone: string
+          trusted: boolean
           updated_at: string
         }
         Insert: {
@@ -1678,6 +1679,7 @@ export type Database = {
           id?: string
           name: string
           timezone?: string
+          trusted?: boolean
           updated_at?: string
         }
         Update: {
@@ -1686,6 +1688,7 @@ export type Database = {
           id?: string
           name?: string
           timezone?: string
+          trusted?: boolean
           updated_at?: string
         }
         Relationships: []
@@ -3869,6 +3872,7 @@ export type Database = {
           ai_priorities: boolean
           ai_summaries: boolean
           ai_work_seen_on: string | null
+          areas: string[] | null
           briefing_push: boolean
           default_task_list_id: string | null
           idea_areas: string[]
@@ -3883,6 +3887,7 @@ export type Database = {
           ai_priorities?: boolean
           ai_summaries?: boolean
           ai_work_seen_on?: string | null
+          areas?: string[] | null
           briefing_push?: boolean
           default_task_list_id?: string | null
           idea_areas?: string[]
@@ -3897,6 +3902,7 @@ export type Database = {
           ai_priorities?: boolean
           ai_summaries?: boolean
           ai_work_seen_on?: string | null
+          areas?: string[] | null
           briefing_push?: boolean
           default_task_list_id?: string | null
           idea_areas?: string[]
@@ -4422,6 +4428,7 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      create_my_household: { Args: { p_areas: string[] }; Returns: string }
       create_transfer: {
         Args: {
           p_amount_minor: number

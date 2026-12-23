@@ -24,7 +24,7 @@ To try the Edge Functions locally: `supabase functions serve` (put local-only se
 ## 2. Supabase project (production)
 
 1. Create a project at supabase.com (free plan; region e.g. *West EU (London)*).
-2. **Auth → Sign In / Providers**: keep *Email* enabled. **Turn off "Allow new users to sign up"**: this makes Life invite-only.
+2. **Auth → Sign In / Providers**: keep *Email* enabled. **Turn off "Allow new users to sign up"**: this makes Life invite-only. To open sign-ups: deploy the `agents` and `shopping-list` functions and the migrations first, set up an email sender (the built-in one is heavily rate-limited), turn on *Confirm email*, then turn this on and set the repository variable `VITE_SIGNUPS` to `on`.
 3. **Auth → URL Configuration**:
    - Site URL: `https://<github-user>.github.io/<repo>/`
    - Redirect URLs: the same URL, plus `http://localhost:5173/` for development.

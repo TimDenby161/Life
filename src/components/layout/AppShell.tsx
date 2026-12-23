@@ -10,6 +10,8 @@ import { useHouseholdRealtime } from '@/lib/realtime'
 import { cn } from '@/lib/utils'
 import { useUnreadPostCount } from '@/modules/feed/hooks'
 import { useHousehold } from '@/modules/household/HouseholdProvider'
+import { useMyAreas } from '@/modules/areas/api'
+import { menuFor } from '@/modules/areas/lib/menu'
 import { type AppModule, menuModules } from '@/modules/registry'
 
 function isActive(pathname: string, path: string) {
@@ -32,9 +34,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const unread = useUnreadPostCount()
   useHouseholdRealtime(household.id)
 
-  const primary = menuModules.filter((m) => m.mobilePrimary).toSorted((a, b) => a.mobilePrimary! - b.mobilePrimary!)
-  const interests = menuModules.filter((m) => !m.mobilePrimary && m.group !== 'app')
-  const appPages = menuModules.filter((m) => m.group === 'app')
+  const areas = useMyAreas()
+  // "This morning" is what the owner's Claude routine did, which new accounts don't have.
+  const { primary, interests, appPages } = menuFor(menuModules.filter((m) => household.trusted || m.id !== 'morning'), areas.data ?? null)
   const moreActive = [...interests, ...appPages].some((m) => isActive(pathname, m.path))
   const badgeFor = (id: string) => (id === 'feed' ? unread : 0)
   const sideLink = (m: AppModule) => (

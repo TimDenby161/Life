@@ -20,6 +20,8 @@ import { useDeleteSource, useFeedSources, useSaveSource } from '@/modules/feed/h
 import { feedProviders } from '@/modules/feed/providers/registry'
 import type { FeedSource } from '@/modules/feed/providers/types'
 import { useIdeaAreas, useSetIdeaAreas } from '@/modules/agents/api'
+import { AreaPicker } from '@/modules/areas/AreaPicker'
+import { useMyAreas, useSetMyAreas } from '@/modules/areas/api'
 import { useMorningCheckInOn, useSetMorningCheckIn } from '@/modules/health/api'
 import { AREAS } from '../../../supabase/functions/_shared/agents/ideas.ts'
 import { householdKeys, useHousehold } from '@/modules/household/HouseholdProvider'
@@ -36,6 +38,7 @@ export default function SettingsPage() {
       <PageHeader title="Settings" />
       <div className="grid max-w-2xl gap-2">
         <ProfileSection />
+        <AreasSection />
         <AppearanceSection />
         <HomeSection />
         <HouseholdSection />
@@ -110,7 +113,30 @@ function AppearanceSection() {
   )
 }
 
+/** The menu's order. Until someone picks, it's the usual one. */
+function AreasSection() {
+  const areas = useMyAreas()
+  const set = useSetMyAreas()
+  return (
+    <section>
+      <SectionTitle>Menu order</SectionTitle>
+      <Card className="grid gap-3 p-4">
+        <p className="text-sm">
+          Tap what matters most first
+          <span className="block text-xs text-muted-foreground">Your first three go on the bottom bar. With none picked, the menu keeps its usual order.</span>
+        </p>
+        <AreaPicker
+          value={areas.data ?? []}
+          disabled={areas.isPending}
+          onChange={(v) => set.mutate(v.length ? v : null)}
+        />
+      </Card>
+    </section>
+  )
+}
+
 function HomeSection() {
+  const { household } = useHousehold()
   const on = useMorningCheckInOn()
   const set = useSetMorningCheckIn()
   return (
@@ -128,7 +154,7 @@ function HomeSection() {
           onCheckedChange={(v) => set.mutate(v, { onError: (e) => toast.error(getErrorMessage(e)) })}
         />
       </Card>
-      <IdeaAreas />
+      {household.trusted ? <IdeaAreas /> : null}
     </section>
   )
 }

@@ -163,9 +163,12 @@ Deno.serve(async (req) => {
   // RLS: these only return the caller's own household.
   const { data: user } = await supabase.auth.getUser()
   const userId = user.user!.id
-  const { data: members, error: membersError } = await supabase.from('household_members').select('household_id, user_id')
+  const { data: members, error: membersError } = await supabase.from('household_members').select('household_id, user_id, household:households(trusted)')
   const householdId = members?.find((m) => m.user_id === userId)?.household_id as string | undefined
   if (membersError || !householdId) return json(req, { status: 'error', message: 'No household.' }, 403)
+  // Claude's calls are paid for by the people who run Life, so not for a household someone opened themselves.
+  const mine = members!.find((m) => m.user_id === userId)!.household as unknown as { trusted: boolean } | null
+  if (!mine?.trusted) return json(req, { status: 'not_configured', message: 'Claude’s meal plans aren’t available on new accounts yet. You can still type meals and a list yourself.' })
   const householdSize = members!.filter((m) => m.household_id === householdId).length
   const memberIds = members!.filter((m) => m.household_id === householdId).map((m) => m.user_id as string)
 
