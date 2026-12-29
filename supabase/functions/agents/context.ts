@@ -24,6 +24,7 @@ import type { CompletionEvent, OpenTask, TaskContext } from '../_shared/agents/t
 import type { WeddingInput } from '../_shared/agents/wedding.ts'
 import type { WorkState } from '../_shared/agents/work.ts'
 import { type AreaSource, mealWindow } from '../_shared/agents/ideas.ts'
+import type { PastStep } from '../_shared/agents/steps.ts'
 
 const HISTORY_DAYS = 180
 
@@ -107,6 +108,10 @@ export type AgentPrefs = {
   aiPriorities: Set<string>
   /** The areas each person wants a daily idea in (none: no ideas), by user id. */
   ideaAreas: Record<string, string[]>
+  /** What each person wants to become an expert in, if they've said, by user id. */
+  readingTopic: Record<string, string | null>
+  /** People who want the day's steps by email, with the day they were last sent it. */
+  stepsEmail: Record<string, string | null>
 }
 
 /** Each person's travel to and from events, from their Chief of Staff settings. */
@@ -125,11 +130,11 @@ export async function loadPrefs(db: SupabaseClient, householdId: string): Promis
   const [settings, prefs] = await Promise.all([
     db.from('agent_settings').select('user_id, agent_id, enabled, schedule, config').eq('household_id', householdId),
     // user_preferences has no household_id; these ids are this household's members.
-    db.from('user_preferences').select('user_id, ai_summaries, briefing_push, ai_priorities, idea_areas').in('user_id', ids),
+    db.from('user_preferences').select('user_id, ai_summaries, briefing_push, ai_priorities, idea_areas, reading_topic, steps_email, steps_emailed_on').in('user_id', ids),
   ])
   const rows = check(settings) as { user_id: string; agent_id: string; enabled: boolean; schedule: AgentSchedule; config: unknown }[]
   const row = (agentId: string, userId: string) => rows.find((r) => r.agent_id === agentId && r.user_id === userId)
-  const prefRows = check(prefs) as { user_id: string; ai_summaries: boolean; briefing_push: boolean; ai_priorities: boolean; idea_areas: string[] | null }[]
+  const prefRows = check(prefs) as { user_id: string; ai_summaries: boolean; briefing_push: boolean; ai_priorities: boolean; idea_areas: string[] | null; reading_topic: string | null; steps_email: boolean; steps_emailed_on: string | null }[]
   return {
     members: ids,
     enabled: (agentId) => ids.filter((id) => row(agentId, id)?.enabled ?? true),
@@ -139,6 +144,8 @@ export async function loadPrefs(db: SupabaseClient, householdId: string): Promis
     briefingPush: new Set(prefRows.filter((p) => p.briefing_push).map((p) => p.user_id)),
     aiPriorities: new Set(prefRows.filter((p) => p.ai_priorities).map((p) => p.user_id)),
     ideaAreas: Object.fromEntries(prefRows.map((p) => [p.user_id, p.idea_areas ?? []])),
+    readingTopic: Object.fromEntries(prefRows.map((p) => [p.user_id, p.reading_topic?.trim() || null])),
+    stepsEmail: Object.fromEntries(prefRows.filter((p) => p.steps_email).map((p) => [p.user_id, p.steps_emailed_on])),
   }
 }
 
@@ -411,6 +418,21 @@ export async function loadNews(db: SupabaseClient, householdId: string): Promise
   return feed.items.flatMap((i) => (i.url ? [{ url: i.url, title: i.title, summary: i.summary }] : []))
 }
 
+/** Earlier days' next steps, newest first: two weeks of them, and articles further back so none comes twice. */
+export async function loadSteps(db: SupabaseClient, householdId: string, today: string): Promise<PastStep[]> {
+  const rows = check(
+    await db
+      .from('next_steps')
+      .select('owner_id, day, area, title, extra_title, status')
+      .eq('household_id', householdId)
+      .lt('day', today)
+      .gte('day', addDays(today, -365))
+      .order('day', { ascending: false })
+      .limit(1000),
+  ) as PastStep[]
+  return rows.filter((s) => s.area === 'reading' || s.day >= addDays(today, -14))
+}
+
 /**
  * What the daily ideas are built from (_shared/agents/ideas.ts areaFacts): names
  * and dates only, no amounts, notes or health. The wedding comes from loadWork.
@@ -436,7 +458,7 @@ export async function loadAreas(db: SupabaseClient, householdId: string, today: 
     db.from('hustles').select('user_id, name').eq('household_id', householdId).limit(50),
     db.from('meals').select('id', { count: 'exact', head: true }).eq('household_id', householdId).gte('day', from).lte('day', to),
     db.from('tasks').select('assignee_id, needs_both, ai_area, title').eq('household_id', householdId).not('ai_area', 'is', null).eq('status', 'active').is('archived_at', null).limit(500),
-    db.from('life_goals').select('owner_id, area, goal').eq('household_id', householdId).order('sort_order').limit(300),
+    db.from('life_goals').select('owner_id, area, goal, top').eq('household_id', householdId).order('sort_order').limit(300),
   ])
   if (meals.error) throw new Error(meals.error.message)
   return {

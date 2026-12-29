@@ -1,4 +1,4 @@
-import { Plus, Target, Trash2 } from 'lucide-react'
+import { Plus, Star, Target, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { PageHeader, SectionTitle } from '@/components/PageHeader'
@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog'
 import { Field, NativeSelect, Textarea } from '@/components/ui/input'
+import { Switch } from '@/components/ui/misc'
 import { getErrorMessage } from '@/lib/errors'
 import { useHousehold } from '@/modules/household/HouseholdProvider'
 import { AREAS } from '../../../supabase/functions/_shared/agents/ideas.ts'
@@ -16,7 +17,7 @@ const onError = (e: unknown) => toast.error(getErrorMessage(e))
 
 /**
  * What each of you, and the two of you together, is aiming for in each area of
- * life. Each morning Claude decides that day's tasks for each area from these.
+ * life. Each morning Claude picks the next steps on Home from these, top goals first.
  */
 export default function GoalsPage() {
   const goals = useGoals()
@@ -28,7 +29,7 @@ export default function GoalsPage() {
 
   return (
     <>
-      <PageHeader title="Goals" description="Each morning Claude works out the day’s tasks in each area from these. Tap one to change it." />
+      <PageHeader title="Goals" description="Each morning’s next steps on Home come from these, top goals first. Tap one to change it." />
       {goals.error ? (
         <ErrorState error={goals.error} onRetry={() => goals.refetch()} />
       ) : goals.isPending ? (
@@ -55,6 +56,7 @@ export default function GoalsPage() {
                         <button type="button" onClick={() => setEditing(g)} className="flex w-full items-start gap-3 px-2.5 py-3 text-left text-sm">
                           <span className="w-16 shrink-0 pt-px text-xs font-medium text-muted-foreground">{name(g.owner_id)}</span>
                           <span className="min-w-0 flex-1 break-words">{g.goal}</span>
+                          {g.top ? <Star className="mt-0.5 size-4 shrink-0 fill-primary text-primary" aria-label="Top goal" /> : null}
                         </button>
                       </li>
                     ))}
@@ -78,7 +80,7 @@ function GoalDialog({ goal, count, onClose }: { goal: Partial<GoalRow> & Pick<Go
   const { me, partner } = useHousehold()
   const save = useSaveGoal()
   const del = useDeleteGoal()
-  const [form, setForm] = useState<GoalFields>({ owner_id: goal.owner_id ?? null, area: goal.area, goal: goal.goal ?? '' })
+  const [form, setForm] = useState<GoalFields>({ owner_id: goal.owner_id ?? null, area: goal.area, goal: goal.goal ?? '', top: goal.top ?? false })
   const label = AREAS.find((a) => a.key === goal.area)?.label ?? ''
 
   return (
@@ -108,6 +110,10 @@ function GoalDialog({ goal, count, onClose }: { goal: Partial<GoalRow> & Pick<Go
               </NativeSelect>
             </Field>
           </div>
+          <label className="flex items-center justify-between gap-3 text-sm">
+            Top goal: its steps come first
+            <Switch checked={form.top} onCheckedChange={(top) => setForm({ ...form, top })} />
+          </label>
           <DialogFooter>
             {goal.id ? (
               <Button variant="ghost" type="button" className="text-destructive sm:mr-auto" disabled={del.isPending} onClick={() => del.mutate(goal.id!, { onSuccess: onClose, onError })}>

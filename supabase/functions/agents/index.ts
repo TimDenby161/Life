@@ -7,7 +7,7 @@
 //              JWT, from "Run now" in the AI Hub. Rate-limited to one run per
 //              agent per household per ten minutes.
 //   -> { status: 'ok' | 'recent' | 'error', message? }
-//   Routine    POST {"mode":"priorities-input"|"priorities-save"|"news-save"|"work-save"} with
+//   Routine    POST {"mode":"priorities-input"|"priorities-save"|"news-save"|"work-save"|"ideas-save"|"steps-save"} with
 //              header x-priorities-secret, from the morning Claude routine (routine.ts).
 //   Push       POST {"mode":"push-key"} or {"mode":"push-test"} with the person's
 //              JWT: the public key their browser subscribes with, and a test
@@ -76,7 +76,8 @@ import {
 } from './context.ts'
 import { notifyBriefings, notifyTest, vapidFromEnv } from './notify.ts'
 import { pickPriorities } from './priorities.ts'
-import { routineInput, routineSave, routineSaveIdeas, routineSaveNews, routineSaveWork, savePicks, tabsFor } from './routine.ts'
+import { sendStepsEmails } from './stepsEmail.ts'
+import { routineInput, routineSave, routineSaveIdeas, routineSaveNews, routineSaveSteps, routineSaveWork, savePicks, tabsFor } from './routine.ts'
 import { noUsage, type Usage, writeSummary } from './summary.ts'
 
 type Trigger = 'scheduled' | 'event' | 'manual'
@@ -346,6 +347,9 @@ async function runScheduled(db: SupabaseClient, now: Date) {
     // Overnight (each night tick, so a late calendar change is caught).
     if (hour >= MEALS_FROM_HOUR && hour < MORNING_HOUR) await saveMealAvailability(db, household, prefs, date)
 
+    // The day's next steps by email. A mail problem never stops the agents.
+    await sendStepsEmails(db, household.id, prefs.stepsEmail, date, hour).catch((e) => console.warn(`agents: steps email failed (${safeError(e)})`))
+
     // Task completions queue event runs; failed ones get up to three attempts.
     const { data: pending } = await db
       .from('agent_runs')
@@ -390,7 +394,7 @@ Deno.serve(async (req) => {
     }
   }
 
-  if (body.mode === 'priorities-input' || body.mode === 'priorities-save' || body.mode === 'news-save' || body.mode === 'work-save' || body.mode === 'ideas-save') {
+  if (body.mode === 'priorities-input' || body.mode === 'priorities-save' || body.mode === 'news-save' || body.mode === 'work-save' || body.mode === 'ideas-save' || body.mode === 'steps-save') {
     const secret = Deno.env.get('PRIORITIES_SECRET')
     const given = req.headers.get('x-priorities-secret') ?? ''
     if (!secret || !sameSecret(given, secret)) return json(req, { status: 'error', message: 'Not authorised.' }, 401)
@@ -399,6 +403,7 @@ Deno.serve(async (req) => {
       if (body.mode === 'news-save') return json(req, await routineSaveNews(db, body as { key?: unknown; items?: unknown }, now))
       if (body.mode === 'work-save') return json(req, await routineSaveWork(db, body as { key?: unknown; items?: unknown }, now))
       if (body.mode === 'ideas-save') return json(req, await routineSaveIdeas(db, body as { key?: unknown; items?: unknown }, now))
+      if (body.mode === 'steps-save') return json(req, await routineSaveSteps(db, body as { key?: unknown; items?: unknown }, now))
       return json(req, body.mode === 'priorities-input' ? await routineInput(db, now) : await routineSave(db, body as { key?: unknown; picks?: unknown }, now))
     } catch (e) {
       return json(req, { status: 'error', message: safeError(e) }, 500)

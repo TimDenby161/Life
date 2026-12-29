@@ -1,6 +1,8 @@
 @import 'tailwindcss';
 
 @custom-variant dark (&:where(.dark, .dark *));
+/* Small phones: tighter spacing, so Home still fits one screen. */
+@custom-variant short (@media (max-height: 740px));
 
 /* Design tokens. Components only use semantic tokens (bg-card, text-muted-foreground…). */
 :root {

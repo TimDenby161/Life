@@ -2081,6 +2081,7 @@ export type Database = {
           id: string
           owner_id: string | null
           sort_order: number
+          top: boolean
           updated_at: string
         }
         Insert: {
@@ -2092,6 +2093,7 @@ export type Database = {
           id?: string
           owner_id?: string | null
           sort_order?: number
+          top?: boolean
           updated_at?: string
         }
         Update: {
@@ -2103,6 +2105,7 @@ export type Database = {
           id?: string
           owner_id?: string | null
           sort_order?: number
+          top?: boolean
           updated_at?: string
         }
         Relationships: [
@@ -2304,6 +2307,97 @@ export type Database = {
           {
             foreignKeyName: "meals_household_id_person_id_fkey"
             columns: ["household_id", "person_id"]
+            isOneToOne: false
+            referencedRelation: "household_members"
+            referencedColumns: ["household_id", "user_id"]
+          },
+        ]
+      }
+      next_steps: {
+        Row: {
+          area: string
+          created_at: string
+          day: string
+          done_at: string | null
+          done_by: string | null
+          extra_minutes: number | null
+          extra_title: string | null
+          extra_url: string | null
+          household_id: string
+          id: string
+          label: string
+          minutes: number
+          owner_id: string | null
+          shorter: boolean
+          shorter_minutes: number | null
+          shorter_title: string | null
+          sort_order: number
+          status: string
+          title: string
+          url: string | null
+        }
+        Insert: {
+          area: string
+          created_at?: string
+          day: string
+          done_at?: string | null
+          done_by?: string | null
+          extra_minutes?: number | null
+          extra_title?: string | null
+          extra_url?: string | null
+          household_id: string
+          id?: string
+          label: string
+          minutes: number
+          owner_id?: string | null
+          shorter?: boolean
+          shorter_minutes?: number | null
+          shorter_title?: string | null
+          sort_order?: number
+          status?: string
+          title: string
+          url?: string | null
+        }
+        Update: {
+          area?: string
+          created_at?: string
+          day?: string
+          done_at?: string | null
+          done_by?: string | null
+          extra_minutes?: number | null
+          extra_title?: string | null
+          extra_url?: string | null
+          household_id?: string
+          id?: string
+          label?: string
+          minutes?: number
+          owner_id?: string | null
+          shorter?: boolean
+          shorter_minutes?: number | null
+          shorter_title?: string | null
+          sort_order?: number
+          status?: string
+          title?: string
+          url?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "next_steps_done_by_fkey"
+            columns: ["done_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "next_steps_household_id_fkey"
+            columns: ["household_id"]
+            isOneToOne: false
+            referencedRelation: "households"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "next_steps_household_id_owner_id_fkey"
+            columns: ["household_id", "owner_id"]
             isOneToOne: false
             referencedRelation: "household_members"
             referencedColumns: ["household_id", "user_id"]
@@ -3877,7 +3971,10 @@ export type Database = {
           default_task_list_id: string | null
           idea_areas: string[]
           morning_check_in: boolean
+          reading_topic: string | null
           settings: Json
+          steps_email: boolean
+          steps_emailed_on: string | null
           theme: string
           updated_at: string
           user_id: string
@@ -3892,7 +3989,10 @@ export type Database = {
           default_task_list_id?: string | null
           idea_areas?: string[]
           morning_check_in?: boolean
+          reading_topic?: string | null
           settings?: Json
+          steps_email?: boolean
+          steps_emailed_on?: string | null
           theme?: string
           updated_at?: string
           user_id: string
@@ -3907,7 +4007,10 @@ export type Database = {
           default_task_list_id?: string | null
           idea_areas?: string[]
           morning_check_in?: boolean
+          reading_topic?: string | null
           settings?: Json
+          steps_email?: boolean
+          steps_emailed_on?: string | null
           theme?: string
           updated_at?: string
           user_id?: string
@@ -4379,9 +4482,17 @@ export type Database = {
         }
         Returns: undefined
       }
+      agent_save_steps: {
+        Args: { p_day: string; p_household_id: string; p_items: Json }
+        Returns: number
+      }
       agent_save_work: {
         Args: { p_day: string; p_household_id: string; p_items: Json }
         Returns: Json
+      }
+      agent_steps_emailed: {
+        Args: { p_day: string; p_household_id: string; p_user_id: string }
+        Returns: undefined
       }
       agents_dispatch: { Args: never; Returns: undefined }
       answer_ai_question: {
@@ -4542,6 +4653,10 @@ export type Database = {
           p_suggestion_id: string
         }
         Returns: string
+      }
+      set_next_step: {
+        Args: { p_id: string; p_shorter?: boolean; p_status?: string }
+        Returns: undefined
       }
       set_task_occurrence_completed_by: {
         Args: {

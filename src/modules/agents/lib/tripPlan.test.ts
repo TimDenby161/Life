@@ -1,4 +1,4 @@
-import { inBrowser, nextTripPlan } from './AgentView'
+import { inBrowser, nextTripPlan } from './tripPlan'
 
 describe('opening pinned links in the browser', () => {
   const url = 'https://claude.ai/artifact/example'
@@ -10,7 +10,7 @@ describe('opening pinned links in the browser', () => {
   })
 })
 
-describe('the trip pinned on Home', () => {
+describe('the trip linked from Home', () => {
   const trip = (name: string, starts_on: string, ends_on: string, over = {}) => ({ name, starts_on, ends_on, confirmed: true, plan_url: 'https://example.com', ...over })
   it('is the next confirmed trip with a plan, kept until it ends', () => {
     const trips = [

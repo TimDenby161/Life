@@ -1,6 +1,6 @@
 import type { CalendarIntegration } from '@/modules/calendar/api'
 import type { CalendarEvent } from '@/modules/calendar/lib/grid'
-import { upcomingToday } from './TodayCalendar'
+import { upcomingToday } from './upcomingToday'
 
 const ME = 'me'
 const cal = (id: string, owner_id: string | null, use_for_agents = true) => ({ id, owner_id, use_for_agents }) as CalendarIntegration

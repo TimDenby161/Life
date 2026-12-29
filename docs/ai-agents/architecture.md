@@ -162,7 +162,7 @@ Every page with an agent opens on that agent's view, with the page itself under 
 
 | Page | Agent view |
 |---|---|
-| Home | Chief of Staff briefing + top suggestions from every agent |
+| Home | Next steps and three household jobs (see "Next steps") |
 | Tasks | Task Manager (overdue, put off, deadlines, duplicates, packed days) |
 | Jobs | Household Coordinator + the Task Manager's repeating-job findings |
 | Calendar | Today and packed days + moves off packed days |
@@ -208,7 +208,17 @@ Rob asked for each area of life to work like an agent: every day it decides the 
 - **Caps** (in the SQL as well as `cleanIdeas`): 3 a day in one area for one plan, 6 a day for each person and for Together, none for anyone with 15 still open; never the same open task twice.
 - **Home**: tasks added today for today always show in Today's tasks, even when the AI plan is full; Together's show on the Together tab.
 - The rule-based agents still run hourly for their alerts and suggestions in the AI Hub.
-## Home and per-tab picks (7 Nov 2026)
+## Next steps: Home (29 Dec 2026)
+
+Home is one phone screen (`src/modules/steps`): the date and what's next in the calendar, up to five **next steps**, and three repeating household jobs. It replaced the news, Top jobs and agent flags, which had grown into more than anyone ticked. Top jobs is still at `/?view=details`, the morning check-in is at the top of Health, and the next trip's plan is linked at the foot of Home.
+
+- **`next_steps`**: one row a step for a day, for one person or both (`owner_id` null). Members read them and change them only through `set_next_step` (tick, untick, not today, the shorter version). The next morning's steps replace the day before's, so nothing piles up; if a morning's haven't come, Home shows what was left from the last few days.
+- **Choosing them** (`_shared/agents/steps.ts`): the morning routine gets one plan per person and one for both, from their goals (`life_goals`, with **top** goals first), the same facts as the daily ideas, and the last two weeks' steps with whether they were done. At most three of a person's own and two for both, one an area. `cleanSteps` checks the answer; `agent_save_steps` writes it, never over steps someone has already ticked.
+- **Articles**: each person's `user_preferences.reading_topic` (asked on Home, changed in Settings, visible only to them until an article arrives under it) gets a main article and a short one. The function opens every link before saving (`agents/articles.ts`: https, public host names, every redirect checked) because the routine sees only search results.
+- **Email** (`agents/stepsEmail.ts`): the same steps, sent by the hourly run from 7am to anyone with `user_preferences.steps_email` on (off by default), only their own and only to the address they sign in with. Its Done buttons open Home with `?done=<step>`, which ticks the step once signed in. Off until the function has `RESEND_API_KEY` (send-only), `STEPS_EMAIL_FROM` and `APP_URL`. The routine has no part in it and still can't send anything.
+- The routine no longer shortens headlines, since Home has no news; `news-save` still works.
+
+## Home and per-tab picks (7 Nov 2026; Home since replaced, see above)
 
 Home's agent view is three cards and nothing else: **Today (weekday)**, the rest of today's calendar (my calendars and shared ones with "Plan around it" on, read live, finished events dropped); **Tasks I can do today**, the Top jobs card with the day's AI picks first; and **News**, the top five headlines from the first RSS source in the Feed (one tap adds BBC News if there's none).
 

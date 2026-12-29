@@ -23,6 +23,7 @@ import { useIdeaAreas, useSetIdeaAreas } from '@/modules/agents/api'
 import { AreaPicker } from '@/modules/areas/AreaPicker'
 import { useMyAreas, useSetMyAreas } from '@/modules/areas/api'
 import { useMorningCheckInOn, useSetMorningCheckIn } from '@/modules/health/api'
+import { useReadingTopic, useSetReadingTopic } from '@/modules/steps/api'
 import { AREAS } from '../../../supabase/functions/_shared/agents/ideas.ts'
 import { householdKeys, useHousehold } from '@/modules/household/HouseholdProvider'
 import { useCreateCategory, useCreateRoom, useDeleteCategory, useDeleteRoom, useSetCategoryOwner, useTaskCategories, useTaskRooms } from '@/modules/tasks/hooks'
@@ -145,7 +146,7 @@ function HomeSection() {
       <Card className="flex items-center justify-between gap-3 p-4">
         <label htmlFor="s-checkin" className="grid gap-0.5 text-sm">
           Morning check-in
-          <span className="text-xs text-muted-foreground">Weight and sleep, at the top of Today’s tasks</span>
+          <span className="text-xs text-muted-foreground">Weight and sleep, at the top of Health</span>
         </label>
         <Switch
           id="s-checkin"
@@ -154,8 +155,27 @@ function HomeSection() {
           onCheckedChange={(v) => set.mutate(v, { onError: (e) => toast.error(getErrorMessage(e)) })}
         />
       </Card>
+      {household.trusted ? <ReadingTopic /> : null}
       {household.trusted ? <IdeaAreas /> : null}
     </section>
+  )
+}
+
+/** What I'd like an article about each morning; empty for none. */
+function ReadingTopic() {
+  const topic = useReadingTopic()
+  const save = useSetReadingTopic()
+  const [text, setText] = useState<string | null>(null)
+  const value = text ?? topic.data ?? ''
+  return (
+    <Card className="mt-2 p-4">
+      <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); save.mutate(value, { onSuccess: () => { setText(null); toast.success('Saved') } }) }}>
+        <Field label="Topic for your daily article" htmlFor="s-topic" className="flex-1">
+          <Input id="s-topic" value={value} maxLength={80} placeholder="No article" disabled={topic.isPending} onChange={(e) => setText(e.target.value)} />
+        </Field>
+        <Button type="submit" variant="secondary" disabled={save.isPending || topic.isPending || value.trim() === (topic.data ?? '')}>Save</Button>
+      </form>
+    </Card>
   )
 }
 

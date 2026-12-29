@@ -23,6 +23,7 @@ import {
   useSaveDay,
   useSaveExerciseName,
 } from '../api'
+import { MorningCheckIn } from './MorningCheckIn'
 import { type DayBoxes, type Goal, type Item, type Person, sameActivity, splitActivities, TT_MATCH, TT_TOURNAMENT, weekBoxes } from '../lib/weekPlan'
 
 const onError = (e: unknown) => toast.error(getErrorMessage(e))
@@ -67,6 +68,7 @@ export function ExerciseWeek() {
 
   return (
     <div className="grid gap-3">
+      <ul className="empty:hidden"><MorningCheckIn /></ul>
       <div className="flex items-center justify-between">
         <Button variant="ghost" size="icon" aria-label="Week before" onClick={() => setMonday(addDaysISO(monday, -7))}><ChevronLeft /></Button>
         <span className="text-sm font-medium">{format(parseISODate(monday), 'd MMM')} – {format(parseISODate(days[6]), 'd MMM')}</span>

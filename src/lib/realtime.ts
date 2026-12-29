@@ -67,6 +67,7 @@ export const REALTIME_TABLES: Record<string, string[]> = {
   hustle_charges: ['hustles'],
   wants: ['shopping'],
   life_goals: ['goals'],
+  next_steps: ['steps'],
   profiles: ['household'],
 }
 

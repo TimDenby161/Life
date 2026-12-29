@@ -4,7 +4,7 @@ import { unwrap } from '@/lib/utils'
 import { useHousehold } from '@/modules/household/HouseholdProvider'
 
 export type GoalRow = Tables<'life_goals'>
-export type GoalFields = Pick<GoalRow, 'owner_id' | 'area' | 'goal'>
+export type GoalFields = Pick<GoalRow, 'owner_id' | 'area' | 'goal' | 'top'>
 
 // Shared within the household by RLS; owner_id null = together. The morning routine plans each area's tasks from these.
 export const goalKeys = { all: ['goals'] as const }

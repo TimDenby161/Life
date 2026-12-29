@@ -8,7 +8,7 @@
 //   {"mode":"priorities-save", "key", "picks":[{ref, why, where}]}
 //                                -> that tab's picks, after checking each is
 //                                   one of its open jobs
-//   {"mode":"news-save", "key", "items":[{ref, short}]}
+//   {"mode":"news-save", "key", "items":[{ref, short}]}  (not used since Home lost its news)
 //                                -> one-line versions of the day's headlines
 //   {"mode":"work-save", "key", "items":[{ref, kind:"ask", question} |
 //                                        {ref, kind:"done", summary, body, links, venues}]}
@@ -23,6 +23,11 @@
 //                                   not), added to their list for today
 //                                   (_shared/agents/ideas.ts), only through
 //                                   agent_save_ideas.
+//   {"mode":"steps-save", "key", "items":[{for, area, title, minutes, ...}]}
+//                                -> Home's next steps for the day
+//                                   (_shared/agents/steps.ts), only through
+//                                   agent_save_steps. Article links are opened
+//                                   first; one that doesn't open is refused.
 //
 // Tabs: each person with "AI picks my top jobs" on (and the Chief of Staff on)
 // gets their own; Together is picked when anyone has it on. Shortlists hold job
@@ -35,8 +40,10 @@ import { type Candidate, candidatesFor, cleanPicks, goodDayToAsk, MAX_PICKS, pla
 import type { Member, TaskContext } from '../_shared/agents/types.ts'
 import { cleanWork, WORK_ANSWER, WORK_PROMPT, workInput, workJobs, workLimits } from '../_shared/agents/work.ts'
 import { AREAS, type AreaInput, type AreaSource, areaFacts, cleanIdeas, IDEAS_ANSWER, IDEAS_PROMPT, ideasInput, planAreas, planGoals, TOGETHER as TOGETHER_PLAN } from '../_shared/agents/ideas.ts'
+import { cleanSteps, goalAreas, READING, type Step, stepPlans, type StepPlan, STEPS_ANSWER, STEPS_PROMPT } from '../_shared/agents/steps.ts'
 import { ownerOf } from '../_shared/agents/taskManager.ts'
-import { type AgentPrefs, dayWindows, loadAreas, loadCalendar, loadContext, loadNews, loadPrefs, loadWork, travelRules } from './context.ts'
+import { type AgentPrefs, dayWindows, loadAreas, loadCalendar, loadContext, loadNews, loadPrefs, loadSteps, loadWork, travelRules } from './context.ts'
+import { articleProblem } from './articles.ts'
 
 type Household = { id: string; timezone: string }
 export type Tab = Member | typeof TOGETHER
@@ -89,13 +96,13 @@ export async function routineInput(db: SupabaseClient, now: Date) {
   const news: { key: string; headlines: unknown }[] = []
   const work: { key: string; input: unknown }[] = []
   const ideas: { key: string; input: unknown }[] = []
+  const steps: { key: string; input: unknown }[] = []
   for (const household of (households ?? []) as Household[]) {
     const { date } = localNow(now, household.timezone)
     const headlines = await loadNews(db, household.id)
     if (headlines.length) news.push({ key: `${household.id}:news:${date}`, headlines: headlinesInput(headlines) })
     const prefs = await loadPrefs(db, household.id)
     const ideaPeople = (m: Member) => (prefs.ideaAreas[m.id] ?? []).length > 0
-    if (!prefs.aiPriorities.size && !Object.values(prefs.ideaAreas).some((a) => a.length)) continue
     const ctx = await contextFor(db, household, now, prefs)
     const time = hhmm(localNow(now, household.timezone))
     for (const tab of tabsFor(ctx, prefs)) {
@@ -108,10 +115,14 @@ export async function routineInput(db: SupabaseClient, now: Date) {
       })
     }
     const state = await loadWork(db, household.id)
+    const src = await loadAreas(db, household.id, ctx.today, state.wedding)
+    // Home's next steps, for each of you and for you both.
+    const plans = await stepsOffered(db, household.id, ctx, src, state.wedding.categoryId, prefs)
+    if (plans.length) steps.push({ key: `${household.id}:steps:${ctx.today}`, input: { date: ctx.today, weekday: weekdayOf(ctx.today), plans } })
     // Each area's tasks for today, for each of you and together, from your goals.
     if (ctx.members.some(ideaPeople)) {
-      const areas = ideaAreas(ctx, await loadAreas(db, household.id, ctx.today, state.wedding), state.wedding.categoryId, prefs)
-      if (areas.length) ideas.push({ key: `${household.id}:ideas:${ctx.today}`, input: ideasInput(ctx.today, WEEKDAYS[new Date(`${ctx.today}T12:00:00Z`).getUTCDay()], areas) })
+      const areas = ideaAreas(ctx, src, state.wedding.categoryId, prefs)
+      if (areas.length) ideas.push({ key: `${household.id}:ideas:${ctx.today}`, input: ideasInput(ctx.today, weekdayOf(ctx.today), areas) })
     }
     // Jobs Claude could do itself, for the people with AI picks on.
     const people = aiPeople(ctx, prefs)
@@ -137,10 +148,23 @@ export async function routineInput(db: SupabaseClient, now: Date) {
     ideas_instructions: IDEAS_PROMPT,
     ideas_answer: IDEAS_ANSWER,
     ideas,
+    steps_instructions: STEPS_PROMPT,
+    steps_answer: STEPS_ANSWER,
+    steps,
   }
 }
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+const weekdayOf = (day: string) => WEEKDAYS[new Date(`${day}T12:00:00Z`).getUTCDay()]
+
+/** The plans Home's next steps are picked from: every area with a goal, and each person's reading topic. */
+async function stepsOffered(db: SupabaseClient, householdId: string, ctx: TaskContext, src: AreaSource, weddingCategory: string | null, prefs: AgentPrefs): Promise<StepPlan[]> {
+  const both = goalAreas(src.goals, null)
+  const withGoals = Object.fromEntries(ctx.members.map((m) => [m.id, [...goalAreas(src.goals, m.id), ...both]]))
+  const offered = ideaAreas(ctx, src, weddingCategory, { ...prefs, ideaAreas: withGoals })
+  const people = ctx.members.map((m) => ({ id: m.id, name: m.name, topic: prefs.readingTopic[m.id] ?? null, freeMinutes: planBudget(ctx, m, ctx.hour * 60) }))
+  return stepPlans(offered, people, src.goals, await loadSteps(db, householdId, ctx.today))
+}
 
 /** Each area with a plan for each of you who picked it, and one for the two of you together. */
 function ideaAreas(ctx: TaskContext, src: AreaSource, weddingCategory: string | null, prefs: AgentPrefs): AreaInput[] {
@@ -187,6 +211,45 @@ export async function routineSaveIdeas(db: SupabaseClient, body: { key?: unknown
   const saved = await db.rpc('agent_save_ideas', { p_household_id: householdId, p_day: date, p_items: items })
   if (saved.error) throw new Error(saved.error.message)
   return { status: 'ok', added: saved.data as number }
+}
+
+/** Home's next steps for the day, checked against the plans offered now; articles only once their link opens. */
+export async function routineSaveSteps(db: SupabaseClient, body: { key?: unknown; items?: unknown }, now: Date) {
+  const [householdId, kind, date] = typeof body.key === 'string' ? body.key.split(':') : []
+  if (!householdId || kind !== 'steps' || !date) return { status: 'error', message: 'Unknown key.' }
+  const { data: household, error } = await db.from('households').select('id, timezone').eq('id', householdId).eq('trusted', true).maybeSingle()
+  if (error) throw new Error(error.message)
+  if (!household) return { status: 'error', message: 'Unknown key.' }
+  const prefs = await loadPrefs(db, householdId)
+  const ctx = await contextFor(db, household as Household, now, prefs)
+  if (ctx.today !== date) return { status: 'error', message: 'Those plans are from another day.' }
+  const state = await loadWork(db, householdId)
+  const src = await loadAreas(db, householdId, ctx.today, state.wedding)
+  const checked = await checkLinks(cleanSteps(body.items, await stepsOffered(db, householdId, ctx, src, state.wedding.categoryId, prefs)))
+  const { items, refused } = checked
+  if (!items.length) return { status: 'error', message: 'Nothing usable: unknown plans or areas, or no article link that opens.', refused }
+  const saved = await db.rpc('agent_save_steps', { p_household_id: householdId, p_day: date, p_items: items })
+  if (saved.error) throw new Error(saved.error.message)
+  return { status: 'ok', saved: saved.data as number, refused }
+}
+
+/** Opens each article's link: a step whose link doesn't open is dropped, and so is a second article on its own. */
+async function checkLinks(steps: Step[]): Promise<{ items: Step[]; refused: { url: string; problem: string }[] }> {
+  const refused: { url: string; problem: string }[] = []
+  const opens = async (url: string | null) => {
+    const problem = url ? await articleProblem(url) : null
+    if (url && problem) refused.push({ url, problem })
+    return !problem
+  }
+  const items = await Promise.all(
+    steps.map(async (s) => {
+      if (s.area !== READING) return s
+      const [main, extra] = await Promise.all([opens(s.url), opens(s.extra_url)])
+      if (!main) return null
+      return extra ? s : { ...s, extra_title: null, extra_url: null, extra_minutes: null }
+    }),
+  )
+  return { items: items.filter((s) => s !== null), refused }
 }
 
 export async function routineSave(db: SupabaseClient, body: { key?: unknown; picks?: unknown }, now: Date) {

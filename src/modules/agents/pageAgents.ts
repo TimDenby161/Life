@@ -28,7 +28,7 @@ export type ExtraTab = (typeof EXTRA_TABS)[number]
 export type PageViewName = 'agent' | 'details' | 'goals' | ExtraTab
 
 export const PAGE_AGENTS: Record<string, PageAgent> = {
-  home: { label: 'Today', description: 'The rest of today’s calendar, the jobs you can do today, and the news.', agents: ['chief_of_staff'], extra: 'today', bare: true },
+  home: { label: 'Today', description: 'Today’s next steps, and a few jobs around the house.', agents: ['chief_of_staff'], extra: 'today', bare: true },
   tasks: { label: 'Task Manager', description: 'Put-off and overdue tasks, deadline risks, duplicates and moves off packed days.', agents: ['task_manager'], kinds: ['overdue', 'put_off', 'deadline_risk', 'blocked', 'undated', 'duplicate', 'automate', 'packed_day', 'workload'] },
   jobs: { label: 'Household', description: 'Upkeep that’s easy to forget, rooms with nothing set up, and jobs that keep slipping.', agents: ['household', 'task_manager'], kinds: ['maintenance', 'empty_room', 'missed_repeat', 'repeat'] },
   calendar: { label: 'This week', description: 'Today’s calendar, packed days ahead, and jobs worth moving off them.', agents: ['chief_of_staff', 'task_manager'], kinds: ['packed_day'], extra: 'calendar' },
@@ -42,11 +42,11 @@ export const PAGE_AGENTS: Record<string, PageAgent> = {
 /**
  * Which view a page opens on: the agent's, unless the address asks for Details
  * or points inside the page (a query such as ?lang=zh, or a sub-path), so deep
- * links keep working.
+ * links keep working. Home ticks a step itself (?done=, from the morning email).
  */
 export function pageView(pathname: string, base: string, params: URLSearchParams): PageViewName {
   const asked = params.get('view')
   if (asked === 'details' || asked === 'agent' || asked === 'goals' || (EXTRA_TABS as readonly string[]).includes(asked ?? '')) return asked as PageViewName
-  const inside = pathname.replace(/\/$/, '') !== base.replace(/\/$/, '') || [...params.keys()].length > 0
+  const inside = pathname.replace(/\/$/, '') !== base.replace(/\/$/, '') || [...params.keys()].some((k) => !(base === '/' && k === 'done'))
   return inside ? 'details' : 'agent'
 }

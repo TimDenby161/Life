@@ -68,6 +68,16 @@ export function ideasInput(today: ISODate, weekday: string, areas: AreaInput[]) 
 
 export type Idea = { area: AreaKey; for: string; title: string; minutes: number }
 
+/** A title from Claude as plain text: no emoji or quotation marks, spaces tidied, cut to length. */
+export const tidyTitle = (raw: unknown, max: number): string =>
+  (typeof raw === 'string' ? raw : '')
+    .replace(/\p{Extended_Pictographic}/gu, '')
+    .replace(/["“”]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, max)
+    .trim()
+
 /**
  * Claude's answer, kept only where it's usable: an offered area and plan, a
  * real title (whitespace tidied, no emoji or quotes, cut to length), minutes in
@@ -81,13 +91,7 @@ export function cleanIdeas(raw: unknown, offered: readonly AreaInput[]): Idea[] 
     if (!item || typeof item !== 'object') continue
     const { area, for: who, title, minutes } = item as Record<string, unknown>
     if (typeof area !== 'string' || typeof who !== 'string' || !allowed(area, who) || typeof title !== 'string') continue
-    const clean = title
-      .replace(/\p{Extended_Pictographic}/gu, '')
-      .replace(/["“”]/g, '')
-      .replace(/\s+/g, ' ')
-      .trim()
-      .slice(0, MAX_IDEA_CHARS)
-      .trim()
+    const clean = tidyTitle(title, MAX_IDEA_CHARS)
     if (clean.length < 3) continue
     const mine = out.filter((o) => o.for === who)
     if (mine.length >= MAX_PER_DAY || mine.filter((o) => o.area === area).length >= MAX_PER_AREA) continue
@@ -113,7 +117,7 @@ export type AreaSource = {
   /** The tasks Claude added before that are still open, so it doesn't repeat them. */
   openIdeas: { assignee_id: string | null; needs_both: boolean; ai_area: string; title: string }[]
   /** Goals from the Goals page; owner_id null = together. */
-  goals: { owner_id: string | null; area: string; goal: string }[]
+  goals: { owner_id: string | null; area: string; goal: string; top: boolean }[]
 }
 
 /** The areas each plan covers: a person's own picks, and for Together any area either of you picked (but not the solo ones). */
@@ -124,7 +128,7 @@ export function planAreas(chosen: Record<string, readonly string[]>): { person: 
 }
 
 /** The goals and earlier tasks for one plan in one area. */
-export function planGoals(src: Pick<AreaSource, 'goals' | 'openIdeas'>, area: AreaKey, who: string) {
+export function planGoals(src: { goals: readonly Omit<AreaSource['goals'][number], 'top'>[]; openIdeas: AreaSource['openIdeas'] }, area: AreaKey, who: string) {
   const together = who === TOGETHER
   return {
     goals: src.goals.filter((g) => g.area === area && (together ? g.owner_id === null : g.owner_id === who)).map((g) => g.goal),

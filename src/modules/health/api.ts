@@ -81,7 +81,7 @@ export const useAddTakeaway = () =>
   useHealthMutation(async (h, t: { eaten_on: string; shared: boolean }) => unwrap(await supabase.from('takeaways').insert({ ...t, household_id: h })))
 export const useDeleteTakeaway = () => useHealthMutation(async (_h, id: string) => unwrap(await supabase.from('takeaways').delete().eq('id', id)))
 
-/** Whether Home asks me for the morning check-in (weight and sleep). Each person's own, on by default. */
+/** Whether the Health page asks me for the morning check-in (weight and sleep). Each person's own, on by default. */
 export const useMorningCheckInOn = () => {
   const userId = useUserId()
   return useQuery({

@@ -1,14 +1,13 @@
 import { formatDistanceToNow } from 'date-fns'
-import { ArrowRight, CheckCircle2, Map as MapIcon, Play, Settings2 } from 'lucide-react'
+import { ArrowRight, CheckCircle2, Play, Settings2 } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { toast } from 'sonner'
 import { EmptyState, QueryState } from '@/components/states'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { formatDayInline as day, todayISO, todayLabel } from '@/lib/dates'
-import { AddTask, TopJobsCard } from '@/modules/dashboard/DashboardPage'
-import { MorningRunSummary } from './MorningRunSummary'
+import { formatDayInline as day, todayLabel } from '@/lib/dates'
+import { Home } from '@/modules/steps/components/Home'
 import { FinanceOverview } from '@/modules/finances/components/FinanceOverview'
 import { TaskDetailDialog } from '@/modules/tasks/components/TaskDetail'
 import { WeddingPlan } from '@/modules/wedding/components/WeddingPlan'
@@ -17,19 +16,16 @@ import { ExerciseWeek } from '@/modules/health/components/ExerciseWeek'
 import type { BriefingContent } from '../../../../supabase/functions/_shared/agents/chiefOfStaff.ts'
 import { agentById } from '../../../../supabase/functions/_shared/agents/registry.ts'
 import { OBSERVATION_KINDS } from '../../../../supabase/functions/_shared/agents/types.ts'
-import { type Suggestion, useAgentRuns, useLatestBriefing, useRunAgent, useSuggestions, useTrips } from '../api'
+import { type Suggestion, useAgentRuns, useLatestBriefing, useRunAgent, useSuggestions } from '../api'
 import type { PageAgent } from '../pageAgents'
-import { AgentFlags } from './AgentFlags'
 import { SuggestionCard } from './SuggestionCard'
-import { TodayCalendar } from './TodayCalendar'
-import { TopNews } from './TopNews'
 
 /** Something to know rather than something to do. */
 const isNote = (s: Suggestion) => !s.action && OBSERVATION_KINDS.has(s.kind)
 
 /** A page's agent view: what its agents noticed and suggest, then when they last looked. */
 export default function AgentView({ scope, onDetails }: { scope: PageAgent; onDetails: () => void }) {
-  if (scope.extra === 'today') return <HomeToday />
+  if (scope.extra === 'today') return <Home />
   // Finance is the live goals and trend cards only: the agent's notes repeated them.
   if (scope.extra === 'finance') return <div className="grid grid-cols-1 gap-4"><FinanceOverview /></div>
   // Wedding is its jobs (venues have their own tab): the planner's notices weren't what was needed day to day.
@@ -39,63 +35,6 @@ export default function AgentView({ scope, onDetails }: { scope: PageAgent; onDe
   // Coach is the exercise week: who's doing what each day, drafted from the fitness goals.
   if (scope.extra === 'exercise') return <ExerciseWeek />
   return <AgentSuggestions scope={scope} onDetails={onDetails} />
-}
-
-/**
- * On iPhone a claude.ai link opens the Claude app, where artifacts don't fit the
- * screen; x-safari-https:// sends it to Safari instead (iOS 17+). Elsewhere the
- * link is left alone.
- */
-export function inBrowser(href: string, userAgent = navigator.userAgent): string {
-  const ios = /iPhone|iPad|iPod/.test(userAgent)
-  return ios && href.startsWith('https://') ? `x-safari-${href}` : href
-}
-
-/** The next trip you're going on that has a plan page: pinned at the top of Home. */
-export function nextTripPlan<T extends { ends_on: string; starts_on: string; confirmed: boolean; plan_url: string | null }>(trips: readonly T[], today: string): T | undefined {
-  return trips.filter((t) => t.confirmed && t.plan_url && t.ends_on >= today).sort((a, b) => a.starts_on.localeCompare(b.starts_on))[0]
-}
-
-/**
- * Home, sized to fit a phone screen: the news, the rest of today's calendar beside pinned links, the jobs I can
- * do today (AI-picked, home or out), led by the morning check-in until it's done, with what the agents have flagged.
- * On days the morning run did or asked something, its summary pops up over it until accepted.
- */
-function HomeToday() {
-  const [adding, setAdding] = useState(false)
-  const trips = useTrips()
-  const next = nextTripPlan(trips.data ?? [], todayISO())
-  return (
-    <div className="grid grid-cols-1 gap-3">
-      <TopNews max={3} compact />
-      <div className="flex items-stretch gap-3">
-        <div className="min-w-0 flex-1">
-          <TodayCalendar max={3} compact />
-        </div>
-        {next?.plan_url ? (
-          <a
-            href={inBrowser(next.plan_url)}
-            target="_blank"
-            rel="noreferrer noopener"
-            className="grid w-20 shrink-0 place-content-center justify-items-center gap-1 rounded-xl border bg-card p-2 text-center text-xs font-medium leading-tight shadow-[0_1px_2px_rgb(0_0_0/0.03)] hover:bg-muted/60"
-          >
-            <MapIcon className="size-5 text-primary" />
-            {next.name}
-          </a>
-        ) : null}
-      </div>
-      {adding ? <AddTask onAdded={() => setAdding(false)} /> : null}
-      <TopJobsCard
-        title="Today’s tasks"
-        limit={4}
-        checkIn
-        adding={adding}
-        onToggleAdding={() => setAdding(!adding)}
-        footer={<AgentFlags max={2} />}
-      />
-      <MorningRunSummary />
-    </div>
-  )
 }
 
 function AgentSuggestions({ scope, onDetails }: { scope: PageAgent; onDetails: () => void }) {

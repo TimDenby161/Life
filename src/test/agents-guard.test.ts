@@ -32,6 +32,8 @@ describe('agents Edge Function', () => {
       'savings_goals', 'savings_pots', 'health_measurements', 'takeaways', 'people', 'wedding_venues',
       // Daily ideas (loadAreas): names and dates only.
       'wants', 'task_subtasks', 'tt_sessions', 'hustles', 'meals', 'life_goals',
+      // Home's next steps.
+      'next_steps',
     ])
     for (const { f, text } of [...fn, ...shared]) {
       for (const [, table] of text.matchAll(/\.from\('([a-z_]+)'\)/g)) expect(allowed, `${f}: ${table}`).toContain(table)
@@ -91,11 +93,11 @@ describe('agents Edge Function', () => {
     expect(llm).not.toMatch(/fitness|wedding|languages|Session|BudgetItem|finance|netWorth|goals|weight|takeaway|people/i)
   })
 
-  it('writes only through agent_claim_run, agent_finish_run, push_subscriptions_gone, agent_save_picks, agent_save_meal_availability, agent_save_work and agent_save_ideas', () => {
+  it('writes only through agent_claim_run, agent_finish_run, push_subscriptions_gone, agent_save_picks, agent_save_meal_availability, agent_save_work, agent_save_ideas, agent_save_steps and agent_steps_emailed', () => {
     for (const { f, text } of fn) {
       expect(text, f).not.toMatch(/\.(insert|update|upsert|delete)\(/)
       for (const [, rpc] of text.matchAll(/\.rpc\('([a-z_]+)'/g)) {
-        expect(['agent_claim_run', 'agent_finish_run', 'push_subscriptions_gone', 'agent_save_picks', 'agent_save_headlines', 'agent_save_meal_availability', 'agent_save_work', 'agent_save_ideas'], f).toContain(rpc)
+        expect(['agent_claim_run', 'agent_finish_run', 'push_subscriptions_gone', 'agent_save_picks', 'agent_save_headlines', 'agent_save_meal_availability', 'agent_save_work', 'agent_save_ideas', 'agent_save_steps', 'agent_steps_emailed'], f).toContain(rpc)
       }
     }
   })
@@ -104,6 +106,21 @@ describe('agents Edge Function', () => {
     const routine = fn.find((x) => x.f === 'routine.ts')!.text
     for (const { f, text } of fn) if (f !== 'routine.ts') expect(text, f).not.toMatch(/rpc\('agent_save_ideas'/)
     expect(routine).toMatch(/const items = cleanIdeas\(body\.items, offered\)[\s\S]*?rpc\('agent_save_ideas', \{ p_household_id: householdId, p_day: date, p_items: items \}\)/)
+  })
+
+  it('saves next steps only through the routine, checked against the plans offered and with every link opened', () => {
+    const routine = fn.find((x) => x.f === 'routine.ts')!.text
+    for (const { f, text } of fn) if (f !== 'routine.ts') expect(text, f).not.toMatch(/rpc\('agent_save_steps'/)
+    expect(routine).toMatch(/await checkLinks\(cleanSteps\(body\.items, await stepsOffered\([\s\S]*?rpc\('agent_save_steps', \{ p_household_id: householdId, p_day: date, p_items: items \}\)/)
+  })
+
+  it('emails only the day’s steps, only to the person they are for, and only from the hourly run', () => {
+    for (const { f, text } of fn) if (f !== 'stepsEmail.ts') expect(text, f).not.toMatch(/resend|RESEND|getUserById/i)
+    const mail = fn.find((x) => x.f === 'stepsEmail.ts')!.text
+    expect(mail).toMatch(/s\.owner_id === null \|\| s\.owner_id === id/)
+    expect(mail).toMatch(/getUserById\(id\)/)
+    expect(mail).toMatch(/to: \[to\]/)
+    expect(fn.find((x) => x.f === 'routine.ts')!.text).not.toMatch(/stepsEmail\b.*from|sendStepsEmails/)
   })
 
   it('gives the daily ideas names and dates only: no amounts, notes or health', () => {
