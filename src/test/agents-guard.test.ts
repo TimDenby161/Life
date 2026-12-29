@@ -111,7 +111,7 @@ describe('agents Edge Function', () => {
   it('saves next steps only through the routine, checked against the plans offered and with every link opened', () => {
     const routine = fn.find((x) => x.f === 'routine.ts')!.text
     for (const { f, text } of fn) if (f !== 'routine.ts') expect(text, f).not.toMatch(/rpc\('agent_save_steps'/)
-    expect(routine).toMatch(/await checkLinks\(cleanSteps\(body\.items, await stepsOffered\([\s\S]*?rpc\('agent_save_steps', \{ p_household_id: householdId, p_day: date, p_items: items \}\)/)
+    expect(routine).toMatch(/const plans = await stepsOffered\([\s\S]*?await checkLinks\(cleanSteps\(body\.items, plans\)\)[\s\S]*?rpc\('agent_save_steps', \{ p_household_id: householdId, p_day: date, p_items: items \}\)/)
   })
 
   it('emails only the day’s steps, only to the person they are for, and only from the hourly run', () => {

@@ -1,5 +1,5 @@
 import { type AreaInput, TOGETHER } from '../../../../supabase/functions/_shared/agents/ideas.ts'
-import { cleanSteps, goalAreas, MAX_OWN, safeArticleUrl, stepPlans, stepsEmail } from '../../../../supabase/functions/_shared/agents/steps.ts'
+import { cleanSteps, goalAreas, MAX_OWN, missingSteps, safeArticleUrl, stepPlans, stepsEmail } from '../../../../supabase/functions/_shared/agents/steps.ts'
 
 const ROB = 'rob'
 const NINA = 'nina'
@@ -76,6 +76,14 @@ describe('next steps: Claude’s answer', () => {
     expect(steps).toHaveLength(MAX_OWN)
     expect(steps.map((s) => s.title)).not.toContain('Second of two')
     expect(cleanSteps('nope', plans)).toEqual([])
+  })
+  it('gives the article and top goals their places first, and says when one is missing', () => {
+    const own = [{ for: ROB, area: 'people', title: 'Ring Sam' }, { for: ROB, area: 'languages', title: 'Say ten words' }]
+    const kite = { for: ROB, area: 'side_hustles', title: 'Name a kite' }
+    const all = cleanSteps([...own, kite, read()], plans)
+    expect(all.map((s) => s.area)).toEqual(['reading', 'side_hustles', 'people'])
+    expect(missingSteps(all, plans)).toEqual([{ for: TOGETHER, area: 'wedding' }])
+    expect(missingSteps(cleanSteps(own, plans), plans).map((m) => m.area)).toEqual(['reading', 'side_hustles', 'wedding'])
   })
   it('keeps an article only for someone with a topic, and only with a safe link', () => {
     expect(cleanSteps([read({ for: TOGETHER })], plans)).toEqual([])

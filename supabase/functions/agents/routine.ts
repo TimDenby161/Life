@@ -40,7 +40,7 @@ import { type Candidate, candidatesFor, cleanPicks, goodDayToAsk, MAX_PICKS, pla
 import type { Member, TaskContext } from '../_shared/agents/types.ts'
 import { cleanWork, WORK_ANSWER, WORK_PROMPT, workInput, workJobs, workLimits } from '../_shared/agents/work.ts'
 import { AREAS, type AreaInput, type AreaSource, areaFacts, cleanIdeas, IDEAS_ANSWER, IDEAS_PROMPT, ideasInput, planAreas, planGoals, TOGETHER as TOGETHER_PLAN } from '../_shared/agents/ideas.ts'
-import { cleanSteps, goalAreas, READING, type Step, stepPlans, type StepPlan, STEPS_ANSWER, STEPS_PROMPT } from '../_shared/agents/steps.ts'
+import { cleanSteps, goalAreas, missingSteps, READING, type Step, stepPlans, type StepPlan, STEPS_ANSWER, STEPS_PROMPT } from '../_shared/agents/steps.ts'
 import { ownerOf } from '../_shared/agents/taskManager.ts'
 import { type AgentPrefs, dayWindows, loadAreas, loadCalendar, loadContext, loadNews, loadPrefs, loadSteps, loadWork, travelRules } from './context.ts'
 import { articleProblem } from './articles.ts'
@@ -225,12 +225,12 @@ export async function routineSaveSteps(db: SupabaseClient, body: { key?: unknown
   if (ctx.today !== date) return { status: 'error', message: 'Those plans are from another day.' }
   const state = await loadWork(db, householdId)
   const src = await loadAreas(db, householdId, ctx.today, state.wedding)
-  const checked = await checkLinks(cleanSteps(body.items, await stepsOffered(db, householdId, ctx, src, state.wedding.categoryId, prefs)))
-  const { items, refused } = checked
+  const plans = await stepsOffered(db, householdId, ctx, src, state.wedding.categoryId, prefs)
+  const { items, refused } = await checkLinks(cleanSteps(body.items, plans))
   if (!items.length) return { status: 'error', message: 'Nothing usable: unknown plans or areas, or no article link that opens.', refused }
   const saved = await db.rpc('agent_save_steps', { p_household_id: householdId, p_day: date, p_items: items })
   if (saved.error) throw new Error(saved.error.message)
-  return { status: 'ok', saved: saved.data as number, refused }
+  return { status: 'ok', saved: saved.data as number, refused, missing: missingSteps(items, plans) }
 }
 
 /** Opens each article's link: a step whose link doesn't open is dropped, and so is a second article on its own. */
