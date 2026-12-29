@@ -4,7 +4,8 @@
 // steps, at the address they sign in with. The hourly run sends it once a day;
 // the Claude routine has no part in it and can't send anything.
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.118.0'
-import { type EmailStep, stepsEmail } from '../_shared/agents/steps.ts'
+import { type EmailStep, stepsEmail, toLog } from '../_shared/agents/steps.ts'
+import { loadReadings } from './context.ts'
 
 export const EMAIL_FROM_HOUR = 7
 const EMAIL_UNTIL_HOUR = 12
@@ -37,7 +38,7 @@ export async function sendStepsEmails(db: SupabaseClient, householdId: string, w
       method: 'POST',
       // The same key all day: a retry can't send it twice.
       headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', 'Idempotency-Key': `steps-${id}-${today}` },
-      body: JSON.stringify({ from, to: [to], ...stepsEmail(steps, today, appUrl) }),
+      body: JSON.stringify({ from, to: [to], ...stepsEmail(steps, today, appUrl, await stillToLog(db, householdId, id, today)) }),
       signal: AbortSignal.timeout(10_000),
     })
     await mail.body?.cancel()
@@ -51,4 +52,15 @@ export async function sendStepsEmails(db: SupabaseClient, householdId: string, w
     sent++
   }
   return sent
+}
+
+/** Someone's weight and sleep goals against the days they last logged each. Only the days are used: no reading goes in the email. */
+async function stillToLog(db: SupabaseClient, householdId: string, userId: string, today: string): Promise<string | null> {
+  const goals = await db.from('life_goals').select('measure').eq('household_id', householdId).eq('owner_id', userId).in('measure', ['weight', 'sleep'])
+  if (goals.error) throw new Error(goals.error.message)
+  const measures = (goals.data as { measure: string }[]).map((g) => g.measure)
+  if (!measures.length) return null
+  const readings = (await loadReadings(db, householdId, today, 7)).filter((r) => r.user_id === userId)
+  const last = (key: string) => readings.filter((r) => r.key === key).map((r) => r.date).sort().at(-1) ?? null
+  return toLog(measures, { weight: last('weight'), sleep: last('sleep_duration') }, today)
 }

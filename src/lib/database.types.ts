@@ -2076,36 +2076,60 @@ export type Database = {
           area: string
           created_at: string
           created_by: string | null
+          current_value: number | null
+          due_on: string | null
           goal: string
           household_id: string
           id: string
+          measure: string | null
           owner_id: string | null
+          savings_goal_id: string | null
           sort_order: number
+          start_on: string | null
+          start_value: number | null
+          target_value: number | null
           top: boolean
+          unit: string | null
           updated_at: string
         }
         Insert: {
           area: string
           created_at?: string
           created_by?: string | null
+          current_value?: number | null
+          due_on?: string | null
           goal: string
           household_id: string
           id?: string
+          measure?: string | null
           owner_id?: string | null
+          savings_goal_id?: string | null
           sort_order?: number
+          start_on?: string | null
+          start_value?: number | null
+          target_value?: number | null
           top?: boolean
+          unit?: string | null
           updated_at?: string
         }
         Update: {
           area?: string
           created_at?: string
           created_by?: string | null
+          current_value?: number | null
+          due_on?: string | null
           goal?: string
           household_id?: string
           id?: string
+          measure?: string | null
           owner_id?: string | null
+          savings_goal_id?: string | null
           sort_order?: number
+          start_on?: string | null
+          start_value?: number | null
+          target_value?: number | null
           top?: boolean
+          unit?: string | null
           updated_at?: string
         }
         Relationships: [
@@ -2122,6 +2146,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "household_members"
             referencedColumns: ["household_id", "user_id"]
+          },
+          {
+            foreignKeyName: "life_goals_savings_goal_id_fkey"
+            columns: ["savings_goal_id"]
+            isOneToOne: false
+            referencedRelation: "savings_goals"
+            referencedColumns: ["id"]
           },
         ]
       }

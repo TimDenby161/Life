@@ -25,6 +25,7 @@ import type { WeddingInput } from '../_shared/agents/wedding.ts'
 import type { WorkState } from '../_shared/agents/work.ts'
 import { type AreaSource, mealWindow } from '../_shared/agents/ideas.ts'
 import type { PastStep } from '../_shared/agents/steps.ts'
+import { type Target, targetText } from '../_shared/agents/targets.ts'
 
 const HISTORY_DAYS = 180
 
@@ -439,7 +440,7 @@ export async function loadSteps(db: SupabaseClient, householdId: string, today: 
  */
 export async function loadAreas(db: SupabaseClient, householdId: string, today: string, wedding: WorkState['wedding']): Promise<AreaSource> {
   const [from, to] = mealWindow(today)
-  const [savings, trips, wants, checklist, people, languages, coaching, hustles, meals, openIdeas, goals] = await Promise.all([
+  const [savings, trips, wants, checklist, people, languages, coaching, hustles, meals, openIdeas, goals, words] = await Promise.all([
     db.from('savings_goals').select('name, owner_id, target_date').eq('household_id', householdId).is('archived_at', null).is('reached_at', null).limit(50),
     db.from('trips').select('name, owner_id, starts_on, ends_on, confirmed').eq('household_id', householdId).gte('starts_on', addDays(today, -60)).limit(50),
     db.from('wants').select('name, owner_id, need_by').eq('household_id', householdId).is('bought_at', null).limit(200),
@@ -458,9 +459,11 @@ export async function loadAreas(db: SupabaseClient, householdId: string, today: 
     db.from('hustles').select('user_id, name').eq('household_id', householdId).limit(50),
     db.from('meals').select('id', { count: 'exact', head: true }).eq('household_id', householdId).gte('day', from).lte('day', to),
     db.from('tasks').select('assignee_id, needs_both, ai_area, title').eq('household_id', householdId).not('ai_area', 'is', null).eq('status', 'active').is('archived_at', null).limit(500),
-    db.from('life_goals').select('owner_id, area, goal, top').eq('household_id', householdId).order('sort_order').limit(300),
+    db.from('life_goals').select('owner_id, area, goal, top, measure, start_value, target_value, current_value, unit, start_on, due_on').eq('household_id', householdId).order('sort_order').limit(300),
+    db.from('language_progress').select('user_id, language').eq('household_id', householdId).eq('kind', 'word').limit(20000),
   ])
   if (meals.error) throw new Error(meals.error.message)
+  const known = check(words) as { user_id: string; language: string }[]
   return {
     savings: check(savings),
     wedding: { date: wedding.date, dateApprox: wedding.dateApprox, venues: wedding.venues.length, guests: wedding.guests },
@@ -473,6 +476,13 @@ export async function loadAreas(db: SupabaseClient, householdId: string, today: 
     hustles: check(hustles),
     mealsPlanned: meals.count ?? 0,
     openIdeas: check(openIdeas),
-    goals: check(goals),
+    goals: (check(goals) as (Target & { owner_id: string | null; area: string; goal: string; top: boolean })[]).map((g) => ({
+      owner_id: g.owner_id,
+      area: g.area,
+      goal: g.goal,
+      top: g.top,
+      // In words, and only for measures Claude may know about (targets.ts).
+      target: targetText(g, g.measure?.startsWith('words_') ? known.filter((w) => w.user_id === g.owner_id && `words_${w.language}` === g.measure).length : g.current_value, today),
+    })),
   }
 }

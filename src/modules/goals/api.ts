@@ -4,7 +4,7 @@ import { unwrap } from '@/lib/utils'
 import { useHousehold } from '@/modules/household/HouseholdProvider'
 
 export type GoalRow = Tables<'life_goals'>
-export type GoalFields = Pick<GoalRow, 'owner_id' | 'area' | 'goal' | 'top'>
+export type GoalFields = Pick<GoalRow, 'owner_id' | 'area' | 'goal' | 'top' | 'measure' | 'start_value' | 'target_value' | 'current_value' | 'unit' | 'start_on' | 'due_on' | 'savings_goal_id'>
 
 // Shared within the household by RLS; owner_id null = together. The morning routine plans each area's tasks from these.
 export const goalKeys = { all: ['goals'] as const }
@@ -20,7 +20,7 @@ function useGoalMutation<TArgs>(fn: (householdId: string, args: TArgs) => Promis
 
 /** Adds a goal (at the end of its area), or changes one when `id` is given. */
 export const useSaveGoal = () =>
-  useGoalMutation(async (h, { id, sort_order, ...fields }: GoalFields & { id?: string; sort_order?: number }) =>
+  useGoalMutation(async (h, { id, sort_order, ...fields }: Partial<GoalFields> & Pick<GoalFields, 'area' | 'goal'> & { id?: string; sort_order?: number }) =>
     id
       ? unwrap(await supabase.from('life_goals').update(fields).eq('id', id))
       : unwrap(await supabase.from('life_goals').insert({ ...fields, sort_order: sort_order ?? 0, household_id: h })),

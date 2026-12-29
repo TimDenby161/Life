@@ -117,7 +117,7 @@ export type AreaSource = {
   /** The tasks Claude added before that are still open, so it doesn't repeat them. */
   openIdeas: { assignee_id: string | null; needs_both: boolean; ai_area: string; title: string }[]
   /** Goals from the Goals page; owner_id null = together. */
-  goals: { owner_id: string | null; area: string; goal: string; top: boolean }[]
+  goals: { owner_id: string | null; area: string; goal: string; top: boolean; target?: string | null }[]
 }
 
 /** The areas each plan covers: a person's own picks, and for Together any area either of you picked (but not the solo ones). */

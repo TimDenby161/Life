@@ -1,5 +1,5 @@
 import { type AreaInput, TOGETHER } from '../../../../supabase/functions/_shared/agents/ideas.ts'
-import { cleanSteps, goalAreas, MAX_OWN, missingSteps, safeArticleUrl, stepPlans, stepsEmail } from '../../../../supabase/functions/_shared/agents/steps.ts'
+import { cleanSteps, goalAreas, MAX_OWN, missingSteps, safeArticleUrl, stepPlans, stepsEmail, toLog } from '../../../../supabase/functions/_shared/agents/steps.ts'
 
 const ROB = 'rob'
 const NINA = 'nina'
@@ -114,5 +114,12 @@ describe('the morning email', () => {
   it('shows titles as text, never as HTML', () => {
     expect(mail.html).not.toContain('<b>')
     expect(mail.html).toContain('Owls &lt;b&gt;&amp; &quot;wrens&quot;')
+  })
+  it('asks for what is not logged, only for a goal that needs it, and never on its own', () => {
+    expect(toLog(['weight', 'sleep'], { weight: null, sleep: '2026-12-28' }, '2026-12-29')).toBe('Log last night’s sleep and your weight')
+    expect(toLog(['weight', 'sleep'], { weight: '2026-12-25', sleep: '2026-12-29' }, '2026-12-29')).toBeNull()
+    expect(toLog([], { weight: null, sleep: null }, '2026-12-29')).toBeNull()
+    expect(mail.html).not.toContain('/health')
+    expect(stepsEmail([step], '2026-12-29', 'https://example.org/Life', 'Log your weight').html).toContain('href="https://example.org/Life/health"')
   })
 })
