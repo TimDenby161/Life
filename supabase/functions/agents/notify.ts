@@ -1,9 +1,8 @@
-// Briefing notifications. Off unless the VAPID secrets are set and the person
-// has turned "Morning notification" on; then the headline (counts only) goes to
-// each device they allowed. A failure here never fails the briefing run.
+// Step notifications, morning and evening. Off unless the VAPID secrets are set
+// and the person has turned "Goal reminders" on; then how many steps they have
+// (counts only) goes to each device they allowed.
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.118.0'
-import { briefingMessage, type PushMessage, type PushTarget, sendPush, type Vapid } from '../_shared/push.ts'
-import type { BriefingDraft } from '../_shared/agents/types.ts'
+import { type PushMessage, type PushTarget, sendPush, STEPS_HOURS, stepsMessage, type StepState, type Vapid } from '../_shared/push.ts'
 
 export function vapidFromEnv(): Vapid | null {
   const publicKey = Deno.env.get('VAPID_PUBLIC_KEY')
@@ -32,12 +31,19 @@ async function deliver(db: SupabaseClient, householdId: string, vapid: Vapid, me
   return results.filter((r) => r.ok).length
 }
 
-export async function notifyBriefings(db: SupabaseClient, householdId: string, briefings: BriefingDraft[], wantsPush: Set<string>, now: Date) {
+/** Called by every hourly run; only two hours of the day send anything. Each person is only told about their own steps and the shared ones. */
+export async function notifySteps(db: SupabaseClient, householdId: string, wantsPush: Set<string>, today: string, hour: number, now: Date) {
   const vapid = vapidFromEnv()
-  if (!vapid) return
-  const messages = new Map(
-    briefings.filter((b) => wantsPush.has(b.recipient_id)).map((b) => [b.recipient_id, briefingMessage(b.kind, (b.content as { headline: string }).headline)]),
-  )
+  const when = STEPS_HOURS[hour]
+  if (!vapid || !when || !wantsPush.size) return
+  const res = await db.from('next_steps').select('owner_id, status, minutes, shorter, shorter_minutes').eq('household_id', householdId).eq('day', today)
+  if (res.error) throw new Error(res.error.message)
+  const steps = res.data as (StepState & { owner_id: string | null })[]
+  const messages = new Map<string, PushMessage>()
+  for (const id of wantsPush) {
+    const message = stepsMessage(when, steps.filter((s) => s.owner_id === null || s.owner_id === id))
+    if (message) messages.set(id, message)
+  }
   if (messages.size) await deliver(db, householdId, vapid, messages, now)
 }
 
@@ -45,6 +51,6 @@ export async function notifyBriefings(db: SupabaseClient, householdId: string, b
 export async function notifyTest(db: SupabaseClient, householdId: string, userId: string, now: Date) {
   const vapid = vapidFromEnv()
   if (!vapid) return null
-  const message: PushMessage = { title: 'Life', body: 'Notifications are working.', url: 'ai', tag: 'test' }
+  const message: PushMessage = { title: 'Life', body: 'Notifications are working.', url: '', tag: 'test' }
   return deliver(db, householdId, vapid, new Map([[userId, message]]), now)
 }

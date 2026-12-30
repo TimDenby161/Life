@@ -55,7 +55,7 @@ It sends Anthropic only the briefing's task titles, counts and dates. At the def
 
 ### Optional: the briefing as a phone notification
 
-Built but off: nothing is sent until the three VAPID secrets are set **and** a person turns on "Morning notification" in AI Hub → Agents. Then, after each scheduled briefing, their devices get the headline (e.g. "3 due today, 1 overdue."). Counts only; the message is encrypted to the device so Apple/Google can't read it. Free: Web Push costs nothing.
+Built but off: nothing is sent until the three VAPID secrets are set **and** a person turns on "Goal reminders" in AI Hub → Agents. Then the hourly run tells their devices how many steps they have just after 07:00, and what is left just after 19:00. Counts and minutes only, never what a step is; the message is encrypted to the device so Apple/Google can't read it. Free: Web Push costs nothing.
 
 1. Apply the migration `20261106000400_push_notifications.sql` (`supabase db push`).
 2. Make the keys and give them to the function. The private key goes straight from the file into Supabase and is never printed:
@@ -67,12 +67,12 @@ Built but off: nothing is sent until the three VAPID secrets are set **and** a p
    ```
    Don't regenerate the keys later: every device would have to be turned on again.
 3. Push `main` (the service worker gets the notification handler).
-4. Each person, on each device: **iPhone** needs iOS 16.4 or later and Life added to the Home Screen (Share → Add to Home Screen); open it from there, AI Hub → Agents → Morning notification → Allow. Then "Send a test".
+4. Each person, on each device: **iPhone** needs iOS 16.4 or later and Life added to the Home Screen (Share → Add to Home Screen); open it from there, AI Hub → Agents → Goal reminders → Allow. Then "Send a test".
 
 Locally the service worker only exists in a production build (`npm run build && npx vite preview`), not in `npm run dev`. Add the three `VAPID_*` lines to the env file passed to `supabase functions serve`.
 
 ## Turning it off
 
-- Per person: AI Hub → Agents switches (Morning notification off also forgets that person's devices).
+- Per person: AI Hub → Agents switches (Goal reminders off also forgets that person's devices).
 - Everyone: `select cron.unschedule('agents-hourly');` (Run now still works).
 - Remove the Vault secrets, and the cron job becomes a no-op.

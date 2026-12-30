@@ -1,4 +1,4 @@
-// Makes the key pair for briefing notifications and writes the three secrets
+// Makes the key pair for goal reminders and writes the three secrets
 // to a file for `supabase secrets set --env-file`, so the private key is never
 // printed. Usage: node scripts/vapid-keys.mjs <file> [subject]
 import { createECDH } from 'node:crypto'

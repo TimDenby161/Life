@@ -19,8 +19,8 @@
 // one exception to "agents only suggest" is the morning routine doing jobs
 // (work-save, agent_save_work): it can add a question as a task, leave a result
 // on a job and add wedding venues, and nothing else. Nothing here completes,
-// edits or deletes a task, or touches money. After a scheduled briefing the
-// headline goes to the phones of people who turned notifications on (notify.ts).
+// edits or deletes a task, or touches money. Morning and evening, how
+// many steps are left goes to the phones of people who turned it on (notify.ts).
 //
 // Secrets: SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY (provided by Supabase),
 // AGENT_CRON_SECRET, and optionally ANTHROPIC_API_KEY, AGENT_LLM_MODEL,
@@ -74,7 +74,7 @@ import {
   travelRules,
   weightsOf,
 } from './context.ts'
-import { notifyBriefings, notifyTest, vapidFromEnv } from './notify.ts'
+import { notifySteps, notifyTest, vapidFromEnv } from './notify.ts'
 import { pickPriorities } from './priorities.ts'
 import { sendStepsEmails } from './stepsEmail.ts'
 import { routineInput, routineSave, routineSaveIdeas, routineSaveNews, routineSaveSteps, routineSaveWork, savePicks, tabsFor } from './routine.ts'
@@ -304,10 +304,6 @@ async function runAgent(
       p_usage: usage,
     })
     if (done.error) throw new Error(done.error.message)
-    // A briefing someone asked for in the app doesn't need to buzz their phone too.
-    if (trigger === 'scheduled' && briefings.length) {
-      await notifyBriefings(db, household.id, briefings, prefs.briefingPush, now).catch(() => console.warn('agents: notifications failed'))
-    }
   } catch (e) {
     await db.rpc('agent_finish_run', { p_run_id: runId, p_error: safeError(e) })
     console.warn(`agents: ${agentId} failed for a household`)
@@ -349,6 +345,7 @@ async function runScheduled(db: SupabaseClient, now: Date) {
 
     // The day's next steps by email. A mail problem never stops the agents.
     await sendStepsEmails(db, household.id, prefs.stepsEmail, date, hour).catch((e) => console.warn(`agents: steps email failed (${safeError(e)})`))
+    await notifySteps(db, household.id, prefs.briefingPush, date, hour, now).catch((e) => console.warn(`agents: notifications failed (${safeError(e)})`))
 
     // Task completions queue event runs; failed ones get up to three attempts.
     const { data: pending } = await db

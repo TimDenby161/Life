@@ -2,19 +2,21 @@
 // WebCrypto (crypto.subtle) is Node's; jsdom's crypto has no subtle.
 import {
   b64url,
-  briefingMessage,
   concat,
   encrypt,
   fromB64url,
   hmac,
   PUSH_SERVICE,
   sendPush,
+  stepsMessage,
+  type StepState,
   TTL_SECONDS,
   type Vapid,
   vapidToken,
 } from '../../../../supabase/functions/_shared/push.ts'
 
 const text = new TextEncoder()
+const message = { title: 'Today’s goals', body: '2 steps, about 25 min. Tap to start.', url: '', tag: 'steps' }
 const now = new Date('2026-11-06T06:05:00Z')
 
 /** A browser's side of a subscription: its key pair and auth secret. */
@@ -109,24 +111,24 @@ describe('sending', () => {
       calls.push({ url, init })
       return new Response(null, { status: 201 })
     }) as unknown as typeof fetch
-    const result = await sendPush(b, briefingMessage('daily', '3 due today, 1 overdue.'), v, now, fetcher)
+    const result = await sendPush(b, message, v, now, fetcher)
     expect(result).toEqual({ ok: true, gone: false, status: 201 })
     const { url, init } = calls[0]
     const headers = init.headers as Record<string, string>
     expect(url).toBe(b.endpoint)
     expect(headers.Authorization).toMatch(new RegExp(`^vapid t=[\\w-]+\\.[\\w-]+\\.[\\w-]+, k=${v.publicKey}$`))
-    expect(headers).toMatchObject({ 'Content-Encoding': 'aes128gcm', TTL: String(TTL_SECONDS), Topic: 'briefing' })
+    expect(headers).toMatchObject({ 'Content-Encoding': 'aes128gcm', TTL: String(TTL_SECONDS), Topic: 'steps' })
     const sent = JSON.parse((await decrypt(init.body as Uint8Array, b)).payload)
-    expect(sent).toEqual({ title: 'Today', body: '3 due today, 1 overdue.', url: 'ai', tag: 'briefing' })
+    expect(sent).toEqual(message)
   })
 
   it('reports a device that has gone away', async () => {
     const b = await browser()
     const v = await vapidKeys()
     const status = (s: number) => (async () => new Response(null, { status: s })) as unknown as typeof fetch
-    expect(await sendPush(b, briefingMessage('weekly', 'x'), v, now, status(410))).toEqual({ ok: false, gone: true, status: 410 })
-    expect(await sendPush(b, briefingMessage('weekly', 'x'), v, now, status(404))).toMatchObject({ gone: true })
-    expect(await sendPush(b, briefingMessage('weekly', 'x'), v, now, status(429))).toEqual({ ok: false, gone: false, status: 429 })
+    expect(await sendPush(b, message, v, now, status(410))).toEqual({ ok: false, gone: true, status: 410 })
+    expect(await sendPush(b, message, v, now, status(404))).toMatchObject({ gone: true })
+    expect(await sendPush(b, message, v, now, status(429))).toEqual({ ok: false, gone: false, status: 429 })
   })
 
   it('never calls anything but a browser push service', async () => {
@@ -137,7 +139,7 @@ describe('sending', () => {
       called = true
       return new Response(null, { status: 201 })
     }) as unknown as typeof fetch
-    expect(await sendPush({ ...b, endpoint: 'https://evil.example/fcm.googleapis.com/' }, briefingMessage('daily', 'x'), v, now, fetcher)).toMatchObject({ ok: false })
+    expect(await sendPush({ ...b, endpoint: 'https://evil.example/fcm.googleapis.com/' }, message, v, now, fetcher)).toMatchObject({ ok: false })
     expect(called).toBe(false)
     expect(PUSH_SERVICE.test('https://web.push.apple.com/abc')).toBe(true)
     expect(PUSH_SERVICE.test('https://updates.push.services.mozilla.com/wpush/v2/abc')).toBe(true)
@@ -146,7 +148,25 @@ describe('sending', () => {
     expect(PUSH_SERVICE.test('http://fcm.googleapis.com/x')).toBe(false)
   })
 
-  it('names a weekly briefing as such', () => {
-    expect(briefingMessage('weekly', '12 due this week.').title).toBe('This week')
+})
+
+describe('stepsMessage', () => {
+  const step = (over: Partial<StepState> = {}): StepState => ({ status: 'open', minutes: 10, shorter: false, shorter_minutes: 5, ...over })
+
+  it('says how many steps and how long in the morning', () => {
+    expect(stepsMessage('morning', [step(), step({ minutes: 15 })])).toMatchObject({ title: 'Today’s goals', body: '2 steps, about 25 min. Tap to start.', url: '' })
+    expect(stepsMessage('morning', [step({ shorter: true })])?.body).toBe('1 step, about 5 min. Tap to start.')
+  })
+
+  it('says what is left in the evening, or that it is all done', () => {
+    expect(stepsMessage('evening', [step(), step({ status: 'done' }), step({ status: 'skipped' })])).toMatchObject({ title: '1 step left today' })
+    expect(stepsMessage('evening', [step({ status: 'done' }), step({ status: 'done' })])).toMatchObject({ title: 'All done today', body: 'You did all 2 steps.' })
+    expect(stepsMessage('evening', [step({ status: 'done' })])?.body).toBe('You did today’s step.')
+  })
+
+  it('says nothing when there is nothing to say', () => {
+    expect(stepsMessage('morning', [])).toBeNull()
+    expect(stepsMessage('morning', [step({ status: 'done' })])).toBeNull()
+    expect(stepsMessage('evening', [step({ status: 'skipped' })])).toBeNull()
   })
 })

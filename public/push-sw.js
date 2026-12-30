@@ -1,6 +1,6 @@
 // Loaded into the generated service worker (vite.config.ts, workbox.importScripts).
-// Shows a briefing notification and opens the app on tap. The payload is
-// { title, body, url, tag }, with url relative to the app (e.g. "ai").
+// Shows a goal reminder and opens the app on tap. The payload is
+// { title, body, url, tag }, with url relative to the app (empty for Home).
 self.addEventListener('push', (event) => {
   let data = {}
   try {

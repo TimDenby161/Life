@@ -158,11 +158,12 @@ describe('agents Edge Function', () => {
     expect(loadWork).not.toMatch(/wedding_budget_items|wedding_suppliers|description/)
   })
 
-  it('puts nothing but the briefing headline in a notification', () => {
+  it('puts nothing but how many steps and how long in a notification, only to the person they are for', () => {
     const notify = fn.find((x) => x.f === 'notify.ts')!.text
-    const calls = [...notify.matchAll(/briefingMessage\(.*/g)].map((m) => m[0])
-    expect(calls).toEqual(['briefingMessage(b.kind, (b.content as { headline: string }).headline)]),'])
-    expect(notify).not.toMatch(/suggestions|ai_summary|reason/)
+    // Never reads what a step is, so a title can't reach a lock screen.
+    expect([...notify.matchAll(/\.select\('([^']*)'\)/g)].map((m) => m[1])).toEqual(['id, user_id, endpoint, p256dh, auth', 'owner_id, status, minutes, shorter, shorter_minutes'])
+    expect(notify).toMatch(/stepsMessage\(when, steps\.filter\(\(s\) => s\.owner_id === null \|\| s\.owner_id === id\)\)/)
+    expect(notify).not.toMatch(/suggestions|ai_summary|reason|label/)
   })
 
   it('keeps the shared agent logic pure, so the app and Deno can both import it', () => {

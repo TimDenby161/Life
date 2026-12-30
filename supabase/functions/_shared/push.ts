@@ -1,7 +1,7 @@
 // Web Push on WebCrypto alone, so the same code runs in Deno and in Vitest:
 // message encryption (RFC 8291, aes128gcm) and the VAPID signature (RFC 8292).
 // The payload is encrypted to the device, so the push service (Apple, Google…)
-// can't read it; even so, only a briefing headline (counts) is ever sent.
+// can't read it; even so, only counts and minutes are ever sent.
 
 export type PushTarget = { endpoint: string; p256dh: string; auth: string }
 /** Base64url, as `npx web-push generate-vapid-keys` prints them: 65-byte public key, 32-byte private key. */
@@ -12,7 +12,7 @@ export type PushResult = { ok: boolean; gone: boolean; status: number }
 /** Push services allowed as endpoints; kept in step with the check on push_subscriptions.endpoint. */
 export const PUSH_SERVICE = /^https:\/\/(web\.push\.apple\.com|fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|[a-z0-9.-]+\.notify\.windows\.com)\//
 
-/** How long a push service keeps trying a phone that's off: a morning briefing is stale by the afternoon. */
+/** How long a push service keeps trying a phone that's off: the morning's steps are stale by the afternoon. */
 export const TTL_SECONDS = 6 * 3600
 const RECORD_SIZE = 4096
 
@@ -117,7 +117,7 @@ export async function sendPush(target: PushTarget, message: PushMessage, vapid: 
       'Content-Type': 'application/octet-stream',
       TTL: String(TTL_SECONDS),
       Urgency: 'normal',
-      // A newer briefing replaces one the phone hasn't picked up yet.
+      // A newer message replaces one the phone hasn't picked up yet.
       Topic: message.tag,
     },
     body,
@@ -126,7 +126,25 @@ export async function sendPush(target: PushTarget, message: PushMessage, vapid: 
   return { ok: res.ok, gone: res.status === 404 || res.status === 410, status: res.status }
 }
 
-/** What the phone shows for a briefing: the headline, nothing else. */
-export function briefingMessage(kind: 'daily' | 'weekly', headline: string): PushMessage {
-  return { title: kind === 'weekly' ? 'This week' : 'Today', body: headline, url: 'ai', tag: 'briefing' }
+export type StepState = { status: 'open' | 'done' | 'skipped'; minutes: number; shorter: boolean; shorter_minutes: number | null }
+export type StepsTime = 'morning' | 'evening'
+
+/** The hours (household time) the hourly run notifies in: after the morning's steps are written, and with the evening still to go. */
+export const STEPS_HOURS: Record<number, StepsTime> = { 7: 'morning', 19: 'evening' }
+
+/**
+ * What the phone shows for the day's steps: how many and how long, never what
+ * they are, since a lock screen is public. Null when there's nothing to say:
+ * no steps, all put off, or (in the morning) all done already.
+ */
+export function stepsMessage(when: StepsTime, steps: readonly StepState[]): PushMessage | null {
+  const today = steps.filter((s) => s.status !== 'skipped')
+  const open = today.filter((s) => s.status === 'open')
+  if (!today.length || (when === 'morning' && !open.length)) return null
+  const count = `${open.length} ${open.length === 1 ? 'step' : 'steps'}`
+  const minutes = open.reduce((n, s) => n + (s.shorter ? (s.shorter_minutes ?? s.minutes) : s.minutes), 0)
+  const message = { url: '', tag: 'steps' }
+  if (when === 'morning') return { ...message, title: 'Today’s goals', body: `${count}, about ${minutes} min. Tap to start.` }
+  if (!open.length) return { ...message, title: 'All done today', body: today.length === 1 ? 'You did today’s step.' : `You did all ${today.length} steps.` }
+  return { ...message, title: `${count} left today`, body: `About ${minutes} min. Do one now, or tap Not today.` }
 }

@@ -198,17 +198,17 @@ function Notifications() {
     <Card className="grid gap-2 p-4">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h3 className="font-semibold">Morning notification</h3>
+          <h3 className="font-semibold">Goal reminders</h3>
           <p className="text-sm text-muted-foreground">
-            Your briefing’s headline on your phone when it’s ready, like “3 due today, 1 overdue.” Counts only, nothing else. Turn it on once on
-            each phone or computer.
+            Your steps for the day on your phone just after 7am, and what’s left just after 7pm. It says how many and how long, not what they are.
+            Turn it on once on each phone or computer.
           </p>
           {note && !on ? <p className="mt-1 text-sm">{note}</p> : null}
         </div>
         <Switch
           checked={on}
           onCheckedChange={change}
-          aria-label="Morning notification"
+          aria-label="Goal reminders"
           disabled={push.isPending || set.isPending || (!on && support !== 'ready')}
         />
       </div>
