@@ -16,6 +16,7 @@ import { upcomingToday } from '@/modules/agents/lib/upcomingToday'
 import { inBrowser, nextTripPlan } from '@/modules/agents/lib/tripPlan'
 import { useCalendarEvents, useCalendarIntegrations } from '@/modules/calendar/api'
 import { AddTask } from '@/modules/dashboard/DashboardPage'
+import { useGoals } from '@/modules/goals/api'
 import { useHousehold } from '@/modules/household/HouseholdProvider'
 import { useCompleteOccurrence, useOpenOccurrences, useRecentlyDone, useReopenOccurrence, useTaskCategories } from '@/modules/tasks/hooks'
 import { type StepRow, useReadingTopic, useSetReadingTopic, useSetStep, useSteps } from '../api'
@@ -267,11 +268,12 @@ function Chores({ today }: { today: string }) {
   const open = useOpenOccurrences()
   const recent = useRecentlyDone(1)
   const categories = useTaskCategories()
+  const goals = useGoals()
   const complete = useCompleteOccurrence()
   const reopen = useReopenOccurrence()
-  if (!open.data || !recent.data || !categories.data) return null
+  if (!open.data || !recent.data || !categories.data || goals.isPending) return null
   const home = new Set(categories.data.filter((c) => c.owner_id === null && HOME_CATEGORY.test(c.name.trim())).map((c) => c.id))
-  const chores = choresToday(open.data, recent.data, home, today)
+  const chores = choresToday(open.data, recent.data, home, today, new Set((goals.data ?? []).flatMap((g) => (g.measure === 'job' && g.task_id ? [g.task_id] : []))))
   if (!chores.length) return null
   return (
     <Card className="px-3.5 py-3 short:py-2">

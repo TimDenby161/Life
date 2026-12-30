@@ -29,4 +29,13 @@ describe('targetView', () => {
     expect(targetView(goal({ measure: 'sleep', target_value: 7 }), { now: null, nights: [] }, '2027-01-01')).toMatchObject({ status: 'log', detail: 'No nights logged this week' })
     expect(targetView(goal({ measure: 'weight', target_value: 70 }), { now: null }, '2027-01-01')?.detail).toMatch(/^No weigh-in this week, aiming for 70 kg/)
   })
+  it('counts the days a job was ticked, and judges a new goal on the days it has had', () => {
+    const reset = goal({ measure: 'job', task_id: 't', target_value: 5, start_on: '2027-01-10', due_on: null })
+    const view = (today: string, days: string[]) => targetView(reset, { now: null, days }, today)
+    expect(view('2027-01-10', [])).toMatchObject({ status: 'open', detail: '0 of the last 7 days, aiming for 5' })
+    expect(view('2027-01-12', ['2027-01-10', '2027-01-10'])).toMatchObject({ status: 'on_track', share: 20 })
+    expect(view('2027-01-20', ['2027-01-14', '2027-01-16', '2027-01-18', '2027-01-19'])).toMatchObject({ status: 'on_track', share: 80 })
+    expect(view('2027-01-20', ['2027-01-14', '2027-01-16'])).toMatchObject({ status: 'behind' })
+    expect(targetView({ ...reset, task_id: null }, { now: null }, '2027-01-20')).toMatchObject({ status: 'log' })
+  })
 })

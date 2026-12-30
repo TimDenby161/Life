@@ -35,13 +35,18 @@ describe('steps on Home', () => {
 
 describe('around the house', () => {
   const job = (id: string, over: Record<string, unknown> = {}, task: Record<string, unknown> = {}) =>
-    ({ id, due_date: '2026-12-01', completed_at: null, ...over, task: { title: id, recurrence: { freq: 'monthly' }, needs_both: false, room_id: 'kitchen', category_id: null, ...task } }) as unknown as OccurrenceWithTask
+    ({ id, task_id: id, due_date: '2026-12-01', completed_at: null, ...over, task: { title: id, recurrence: { freq: 'monthly' }, needs_both: false, room_id: 'kitchen', category_id: null, ...task } }) as unknown as OccurrenceWithTask
   const open = [
     job('oven'), job('sides', { due_date: '2026-12-20' }, { recurrence: { freq: 'daily' } }), job('hall', {}, { recurrence: { freq: 'weekly' } }), job('fridge', { due_date: '2026-12-02' }),
     job('later', { due_date: '2027-01-02' }), job('one-off', {}, { recurrence: null }), job('squats', {}, { room_id: null }),
   ]
   it('is three due repeating jobs, the most frequent first', () => {
     expect(choresToday(open, [], new Set(), TODAY).map((c) => c.id)).toEqual(['sides', 'hall', 'oven'])
+  })
+  it('puts the job a goal is kept by first, and keeps its place until it is done', () => {
+    expect(choresToday(open, [], new Set(), TODAY, new Set(['oven']))[0]).toMatchObject({ id: 'oven', done: false })
+    const done = ['a', 'b', 'c'].map((id) => job(id, { completed_at: `${TODAY}T10:00:00Z` }, { recurrence: { freq: 'daily' } }))
+    expect(choresToday(open, done, new Set(), TODAY, new Set(['oven'])).map((c) => c.id)).toEqual(['a', 'b', 'oven'])
   })
   it('never brings in another when one is done', () => {
     const done = job('sides', { completed_at: `${TODAY}T10:00:00Z` }, { recurrence: { freq: 'daily' } })

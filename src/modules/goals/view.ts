@@ -1,7 +1,7 @@
 // How a goal with a target reads on the page. Pure: the counts come from useTargets.
 import { type ISODate, formatDayInline } from '@/lib/dates'
 import { formatMoney } from '@/lib/money'
-import { progressOf, sleepProgress, type TargetProgress, type TargetStatus, UNITS } from '../../../supabase/functions/_shared/agents/targets.ts'
+import { jobProgress, progressOf, sleepProgress, type TargetProgress, type TargetStatus, UNITS } from '../../../supabase/functions/_shared/agents/targets.ts'
 import { fundPot, type PotItem } from '@/modules/finances/lib/pots'
 import type { GoalRow } from './api'
 
@@ -12,6 +12,8 @@ export type Counts = {
   /** Null when there's nothing recent. */
   now: number | null
   nights?: number[]
+  /** The days in the last seven a repeating job was ticked. */
+  days?: ISODate[]
   pot?: { items: (PotItem & { target_date: ISODate | null })[]; balance: number; id: string }
 }
 
@@ -47,6 +49,11 @@ export function targetView(goal: GoalRow, counts: Counts, today: ISODate): Targe
     const nights = counts.nights ?? []
     const p = sleepProgress(nights, goal.target_value!)
     return { ...p, detail: nights.length ? `${n(goal.target_value!)} hours on ${p.good} of the last ${nights.length} nights logged` : 'No nights logged this week' }
+  }
+  if (goal.measure === 'job') {
+    if (!goal.task_id) return { status: 'log', share: 0, detail: 'Its job has gone. Choose another' }
+    const p = jobProgress(counts.days ?? [], goal.target_value!, goal.start_on, today)
+    return { ...p, detail: `${p.ticked} of the last 7 days, aiming for ${n(goal.target_value!)}` }
   }
   const p = progressOf(goal, counts.now, today)
   const by = goal.due_on ? `${p.status === 'missed' ? 'was due' : 'by'} ${formatDayInline(goal.due_on)}` : null

@@ -2,12 +2,13 @@ import { useQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'
 import { addDaysISO, type ISODate, toISODate } from '@/lib/dates'
 import { supabase } from '@/lib/supabase'
-import { fetchAllPages } from '@/lib/utils'
+import { fetchAllPages, unwrap } from '@/lib/utils'
 import { WEIGHT_FRESH_DAYS } from '../../../supabase/functions/_shared/agents/targets.ts'
 import { useBalances, usePots } from '@/modules/finances/hooks'
 import { useMeasurements, useMetricDefinitions } from '@/modules/health/api'
 import { useProgress } from '@/modules/languages/api'
 import { stepKeys } from '@/modules/steps/api'
+import { taskKeys } from '@/modules/tasks/api'
 import type { GoalRow } from './api'
 import type { Counts } from './view'
 
@@ -21,6 +22,21 @@ const useArticlesRead = () =>
       ),
   })
 
+/** The last seven days' ticks of repeating jobs, by whoever made them. Under tasks, so a tick refreshes it. */
+const useJobTicks = (today: ISODate) =>
+  useQuery({
+    queryKey: [...taskKeys.done, 'ticks', today],
+    queryFn: async () =>
+      unwrap(
+        await supabase
+          .from('task_occurrences')
+          .select('task_id, completed_at')
+          .eq('status', 'done')
+          .gte('completed_at', new Date(`${addDaysISO(today, -6)}T00:00:00`).toISOString())
+          .order('completed_at', { ascending: false }),
+      ),
+  })
+
 /** Counts what a goal's target measures, from what's logged across Life; null until it has all loaded. */
 export function useTargets(today: ISODate): { counts: ((goal: GoalRow) => Counts) | null; error: Error | null; refetch: () => void } {
   const articles = useArticlesRead()
@@ -29,10 +45,11 @@ export function useTargets(today: ISODate): { counts: ((goal: GoalRow) => Counts
   const metrics = useMetricDefinitions()
   const pots = usePots()
   const balances = useBalances()
-  const all = [articles, words, measurements, metrics, pots, balances]
+  const ticks = useJobTicks(today)
+  const all = [articles, words, measurements, metrics, pots, balances, ticks]
 
   const counts = useMemo(() => {
-    if (!articles.data || !words.data || !measurements.data || !metrics.data || !pots.data || !balances.data) return null
+    if (!articles.data || !words.data || !measurements.data || !metrics.data || !pots.data || !balances.data || !ticks.data) return null
     const readings = (owner: string | null, key: string, days: number) => {
       const ids = new Set(metrics.data.filter((m) => m.key === key).map((m) => m.id))
       const from = addDaysISO(today, -days)
@@ -49,6 +66,8 @@ export function useTargets(today: ISODate): { counts: ((goal: GoalRow) => Counts
           return { now: readings(g.owner_id, 'weight', WEIGHT_FRESH_DAYS).at(-1) ?? null }
         case 'sleep':
           return { now: null, nights: readings(g.owner_id, 'sleep_duration', 7) }
+        case 'job':
+          return { now: null, days: ticks.data.filter((t) => t.task_id === g.task_id && t.completed_at).map((t) => toISODate(new Date(t.completed_at!))) }
         case 'savings': {
           const item = pots.data.items.find((i) => i.id === g.savings_goal_id)
           const pot = pots.data.pots.find((p) => p.id === item?.pot_id)
@@ -59,7 +78,7 @@ export function useTargets(today: ISODate): { counts: ((goal: GoalRow) => Counts
           return { now: g.current_value ?? 0 }
       }
     }
-  }, [articles.data, words.data, measurements.data, metrics.data, pots.data, balances.data, today])
+  }, [articles.data, words.data, measurements.data, metrics.data, pots.data, balances.data, ticks.data, today])
 
   return { counts, error: all.find((q) => q.error)?.error ?? null, refetch: () => all.forEach((q) => { if (q.error) void q.refetch() }) }
 }

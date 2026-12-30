@@ -2088,6 +2088,7 @@ export type Database = {
           start_on: string | null
           start_value: number | null
           target_value: number | null
+          task_id: string | null
           top: boolean
           unit: string | null
           updated_at: string
@@ -2108,6 +2109,7 @@ export type Database = {
           start_on?: string | null
           start_value?: number | null
           target_value?: number | null
+          task_id?: string | null
           top?: boolean
           unit?: string | null
           updated_at?: string
@@ -2128,11 +2130,19 @@ export type Database = {
           start_on?: string | null
           start_value?: number | null
           target_value?: number | null
+          task_id?: string | null
           top?: boolean
           unit?: string | null
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "life_goals_task_fkey"
+            columns: ["task_id", "household_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
+            referencedColumns: ["id", "household_id"]
+          },
           {
             foreignKeyName: "life_goals_household_id_fkey"
             columns: ["household_id"]

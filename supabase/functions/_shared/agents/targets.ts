@@ -2,7 +2,7 @@
 // that is quick enough. Pure, and shared by the Goals page and the morning steps.
 import { daysBetween, type ISODate } from './dates.ts'
 
-export type Measure = 'done' | 'number' | 'articles' | 'words_zh' | 'words_es' | 'weight' | 'sleep' | 'savings'
+export type Measure = 'done' | 'number' | 'articles' | 'words_zh' | 'words_es' | 'weight' | 'sleep' | 'savings' | 'job'
 export type Target = {
   measure: string | null
   start_value: number | null
@@ -58,6 +58,20 @@ export function sleepProgress(nights: readonly number[], hours: number): TargetP
   const good = nights.filter((n) => n >= hours).length
   if (!nights.length) return { status: 'log', share: 0, perWeek: null, good }
   return { status: good * 2 > nights.length ? 'on_track' : 'behind', share: Math.floor((good / nights.length) * 100), perWeek: null, good }
+}
+
+/**
+ * A repeating job kept so many days a week: `days` are the days it was ticked in
+ * the last seven, today included. Today only ever helps, as it isn't over; a
+ * goal set this week is judged on the days it has had.
+ */
+export function jobProgress(days: readonly ISODate[], aWeek: number, startOn: ISODate | null, today: ISODate): TargetProgress & { ticked: number } {
+  const ticked = new Set(days).size
+  const share = Math.min(100, Math.floor((ticked / aWeek) * 100))
+  if (startOn && startOn > today) return { status: 'soon', share, perWeek: null, ticked }
+  const past = Math.min(6, startOn ? daysBetween(startOn, today) : 6)
+  if (!past && !ticked) return { status: 'open', share, perWeek: null, ticked }
+  return { status: ticked >= Math.floor((aWeek * past) / 7) ? 'on_track' : 'behind', share, perWeek: null, ticked }
 }
 
 /** Measures Claude may be told about: never health readings or account balances. */

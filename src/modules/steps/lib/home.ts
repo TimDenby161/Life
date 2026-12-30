@@ -30,15 +30,21 @@ export const CHORES_A_DAY = 3
 /**
  * Around the house: three repeating jobs a day that either of you could do, the
  * ones that come round most often first, then the longest due. Ones done today
- * stay (ticked) and count, so finishing one never brings in another.
+ * stay (ticked) and count, so finishing one never brings in another. The jobs a
+ * goal is kept by (first) come before all of them.
  */
-export function choresToday(open: readonly OccurrenceWithTask[], done: readonly OccurrenceWithTask[], homeCategories: ReadonlySet<string>, today: ISODate): { id: string; title: string; done: boolean }[] {
+export function choresToday(open: readonly OccurrenceWithTask[], done: readonly OccurrenceWithTask[], homeCategories: ReadonlySet<string>, today: ISODate, first: ReadonlySet<string> = new Set()): { id: string; title: string; done: boolean }[] {
   const household = (o: OccurrenceWithTask) =>
     o.task.recurrence !== null && !o.task.needs_both && (o.task.room_id !== null || (o.task.category_id !== null && homeCategories.has(o.task.category_id)))
-  const finished = done.filter((o) => household(o) && o.completed_at && toISODate(new Date(o.completed_at)) === today).slice(0, CHORES_A_DAY)
+  const goalFirst = (a: OccurrenceWithTask, b: OccurrenceWithTask) => Number(first.has(b.task_id)) - Number(first.has(a.task_id))
+  const finished = done
+    .filter((o) => household(o) && o.completed_at && toISODate(new Date(o.completed_at)) === today)
+    .sort(goalFirst)
+    // A goal's job keeps its place until it's done, however many others are.
+    .slice(0, Math.max(0, CHORES_A_DAY - open.filter((o) => household(o) && first.has(o.task_id) && o.due_date !== null && o.due_date <= today).length))
   const due = open
     .filter((o) => household(o) && o.due_date !== null && o.due_date <= today)
-    .sort((a, b) => everyDays(a.task.recurrence) - everyDays(b.task.recurrence) || a.due_date!.localeCompare(b.due_date!) || a.task.title.localeCompare(b.task.title))
+    .sort((a, b) => goalFirst(a, b) || everyDays(a.task.recurrence) - everyDays(b.task.recurrence) || a.due_date!.localeCompare(b.due_date!) || a.task.title.localeCompare(b.task.title))
     .slice(0, CHORES_A_DAY - finished.length)
   return [...finished.map((o) => ({ id: o.id, title: o.task.title, done: true })), ...due.map((o) => ({ id: o.id, title: o.task.title, done: false }))]
 }
