@@ -225,7 +225,7 @@ function SpeakingDialog({ language, turns, onClose }: { language: Language; turn
           </div>
         ) : (
           <div className="grid gap-4">
-            <p className="text-sm">Done for today: {turns.length} {turns.length === 1 ? 'phrase' : 'phrases'} said aloud.</p>
+            <p className="text-sm">Done for today: {turns.length} {turns.length === 1 ? 'phrase' : 'phrases'}.</p>
             <Button onClick={onClose}>Close</Button>
           </div>
         )}
