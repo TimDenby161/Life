@@ -1,4 +1,5 @@
 import { type ISODate, toISODate } from '@/lib/dates'
+import { type Language, LANGUAGE_IDS, LANGUAGES } from '@/modules/languages/lib/languages'
 import type { OccurrenceWithTask } from '@/modules/tasks/api'
 import type { StepRow } from '../api'
 
@@ -20,8 +21,9 @@ export function stepsFor(rows: readonly StepRow[], person: string, today: ISODat
 export const shown = (s: StepRow) =>
   s.shorter && s.shorter_title ? { title: s.shorter_title, minutes: s.shorter_minutes ?? s.minutes } : { title: s.title, minutes: s.minutes }
 
-/** A Mandarin step: it starts on the speaking practice, and finishing that ticks it. */
-export const isSpeakingStep = (s: Pick<StepRow, 'area' | 'title'>) => s.area === 'languages' && /mandarin|chinese/i.test(s.title)
+/** The language of a languages step: it starts on that speaking practice, and finishing it ticks the step. */
+export const speakingStep = (s: Pick<StepRow, 'area' | 'title'>): Language | null =>
+  s.area === 'languages' ? (LANGUAGE_IDS.find((l) => LANGUAGES[l].jobPattern.test(s.title)) ?? null) : null
 
 export const CHORES_A_DAY = 3
 

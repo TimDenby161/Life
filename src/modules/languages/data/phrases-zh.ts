@@ -1,5 +1,5 @@
 // Mandarin to say out loud on a trip, the most useful first: [Chinese, pinyin, English].
-// Progress is stored against the Chinese (20 characters at most), so changing
+// Progress is stored against the Chinese (80 characters at most), so changing
 // one starts it again for whoever has learned it. Pinyin has 一 and 不 as they
 // are said there (yí, yì, bú), and dictionary tones otherwise.
 export const PHRASES_ZH: [string, string, string][] = [

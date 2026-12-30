@@ -10,7 +10,7 @@ import { getErrorMessage } from '@/lib/errors'
 import { cn } from '@/lib/utils'
 import { useUserId } from '@/modules/auth/AuthProvider'
 import { useSetStep, useSteps } from '@/modules/steps/api'
-import { isSpeakingStep } from '@/modules/steps/lib/home'
+import { speakingStep } from '@/modules/steps/lib/home'
 import { type Language, type Progress, useLearnItem, usePhrases, useProgress, useReviewItem } from '../api'
 import { LANGUAGES } from '../lib/languages'
 import { canRecognise, canRecord, ListenError, type Listening, recognise, record } from '../lib/listen'
@@ -78,7 +78,7 @@ function SpeakingDialog({ language, turns, onClose }: { language: Language; turn
   const lang = LANGUAGES[language].speech
   const learn = useLearnItem()
   const review = useReviewItem()
-  const finishStep = useFinishStep()
+  const finishStep = useFinishStep(language)
   // Fixed when the session starts; phrases to say again join the end.
   const [queue, setQueue] = useState(turns)
   const [index, setIndex] = useState(0)
@@ -185,8 +185,8 @@ function SpeakingDialog({ language, turns, onClose }: { language: Language; turn
             <div className="grid min-h-28 content-center justify-items-center gap-1">
               {shown ? (
                 <>
-                  <p lang={lang} className="text-pretty text-3xl leading-tight">{turn.phrase.text}</p>
-                  <p className="text-pretty text-muted-foreground">{turn.phrase.reading}</p>
+                  <p lang={lang} className={cn('text-pretty leading-tight', LANGUAGES[language].hasCharacters ? 'text-3xl' : 'text-2xl')}>{turn.phrase.text}</p>
+                  {turn.phrase.reading ? <p className="text-pretty text-muted-foreground">{turn.phrase.reading}</p> : null}
                   {canSpeak() ? <Button variant="ghost" size="sm" disabled={listening} onClick={() => speak(turn.phrase.text, lang)}><Volume2 /> Listen</Button> : null}
                 </>
               ) : (
@@ -235,14 +235,14 @@ function SpeakingDialog({ language, turns, onClose }: { language: Language; turn
   )
 }
 
-/** Finishing a session ticks today's Mandarin step on Home, so doing it is enough. */
-function useFinishStep() {
+/** Finishing a session ticks today's step for that language on Home, so doing it is enough. */
+function useFinishStep(language: Language) {
   const me = useUserId()
   const today = todayISO()
   const steps = useSteps(today)
   const set = useSetStep(today)
   return () => {
-    const step = steps.data?.find((s) => s.owner_id === me && s.day === today && s.status === 'open' && isSpeakingStep(s))
+    const step = steps.data?.find((s) => s.owner_id === me && s.day === today && s.status === 'open' && speakingStep(s) === language)
     if (step) set.mutate({ id: step.id, status: 'done' })
   }
 }

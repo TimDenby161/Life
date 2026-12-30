@@ -87,9 +87,9 @@ function Words({ language }: { language: Language }) {
   )
 }
 
-/** The Languages page's first view: Spanish and Mandarin, each with its speaking practice (Mandarin), the words you know and the ones you've got wrong. Studying is under Details. */
+/** The Languages page's first view: Spanish and Mandarin, each with its speaking practice, the words you know and the ones you've got wrong. Studying is under Details. */
 export function WordLists() {
-  // Home's Mandarin step arrives with ?speak=zh, which opens its speaking practice.
+  // Home's language step arrives with ?speak=es, which opens that speaking practice.
   const [params] = useSearchParams()
   const asked = params.get('speak')
   const [language, setLanguage] = useState<Language>(isLanguage(asked) ? asked : 'es')

@@ -31,27 +31,38 @@ export function daysSpoken(rows: readonly { kind: string; learned_on: ISODate; l
   return new Set(days.filter((d) => d !== null && d >= from && d <= today)).size
 }
 
-const DIGITS = '零一两三四五六七八九'
+const DIGITS_ZH = '零一两三四五六七八九'
+const DIGITS_ES = ['cero', 'uno', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve']
 
-/** Only what can be heard: no punctuation, digits as characters, and he/she/it (all tā) as one. */
-export function heardForm(text: string): string {
-  return text
-    .replace(/[0-9]/g, (d) => DIGITS[Number(d)])
-    .replace(/二/g, '两')
-    .replace(/[她它]/g, '他')
-    .replace(/[^\p{Script=Han}]/gu, '')
+/**
+ * Only what can be heard, in the pieces it's compared by. Mandarin: characters,
+ * with digits written out and he/she/it (all tā) as one. Otherwise words,
+ * without accents, capitals or punctuation.
+ */
+export function heardForm(text: string): string[] {
+  if (/\p{Script=Han}/u.test(text)) {
+    return [
+      ...text
+        .replace(/[0-9]/g, (d) => DIGITS_ZH[Number(d)])
+        .replace(/二/g, '两')
+        .replace(/[她它]/g, '他')
+        .replace(/[^\p{Script=Han}]/gu, ''),
+    ]
+  }
+  const words = text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().match(/[a-z]+|[0-9]+/g) ?? []
+  return words.map((w) => (w === 'wi' ? 'wifi' : (DIGITS_ES[Number(w)] ?? w))).filter((w, i, all) => !(w === 'fi' && all[i - 1] === 'wifi'))
 }
 
 export type Heard = 'yes' | 'nearly' | 'no'
 
 /** How much of the phrase came through in order, in the best of the phone's guesses. */
 export function matchHeard(target: string, guesses: readonly string[]): { result: Heard; text: string } {
-  const want = [...heardForm(target)]
+  const want = heardForm(target)
   // "My name is …": what follows is up to the speaker.
-  const open = target.endsWith('……')
+  const open = target.endsWith('…')
   let best = { score: 0, text: guesses[0] ?? '' }
   for (const text of guesses) {
-    const got = [...heardForm(text)]
+    const got = heardForm(text)
     if (!got.length || !want.length) continue
     const score = commonInOrder(want, got) / (open ? want.length : Math.max(want.length, got.length))
     if (score > best.score) best = { score, text }

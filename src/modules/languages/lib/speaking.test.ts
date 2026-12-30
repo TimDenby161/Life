@@ -1,4 +1,5 @@
 import hsk from '../data/hsk.json'
+import { PHRASES_ES } from '../data/phrases-es'
 import { PHRASES_ZH } from '../data/phrases-zh'
 import { daysSpoken, heardForm, matchHeard, MAX_REVIEWS, NEW_A_DAY, type Phrase, speakingToday } from './speaking'
 
@@ -10,7 +11,7 @@ describe('Mandarin phrases', () => {
   it('are each there once, short enough to store, with a syllable of pinyin for every character', () => {
     expect(new Set(PHRASES_ZH.map(([t]) => t)).size).toBe(PHRASES_ZH.length)
     for (const [text, reading, meaning] of PHRASES_ZH) {
-      expect(text.length).toBeLessThanOrEqual(20)
+      expect(text.length).toBeLessThanOrEqual(80)
       expect(meaning).toBeTruthy()
       expect([text, reading.split(' ').filter((s) => s !== '…').length]).toEqual([text, [...text.replace(/[^\p{Script=Han}]/gu, '')].length])
     }
@@ -30,6 +31,17 @@ describe('Mandarin phrases', () => {
       return [...text.replace(/[^\p{Script=Han}]/gu, '')].flatMap((c, i) => (known.has(c) && !known.get(c)!.has(plain(syllables[i])) ? [`${text} ${c} ${syllables[i]} (${[...known.get(c)!]})`] : []))
     })
     expect(wrong).toEqual([])
+  })
+})
+
+describe('Spanish phrases', () => {
+  it('are each there once, short enough to store, and heard as themselves', () => {
+    expect(new Set(PHRASES_ES.map(([t]) => t)).size).toBe(PHRASES_ES.length)
+    for (const [text, meaning] of PHRASES_ES) {
+      expect(text.length).toBeLessThanOrEqual(80)
+      expect(meaning).toBeTruthy()
+      expect(matchHeard(text, [text.toLowerCase().replace(/[¿?¡!,]/g, '')]).result).toBe('yes')
+    }
   })
 })
 
@@ -59,7 +71,7 @@ it('counts the days spoken in the last seven', () => {
 
 describe('matchHeard', () => {
   it('accepts the phrase however the phone writes it', () => {
-    expect(heardForm('她要2个。')).toBe('他要两个')
+    expect(heardForm('她要2个。')).toEqual(['他', '要', '两', '个'])
     expect(matchHeard('我要两个', ['我要2个。']).result).toBe('yes')
     expect(matchHeard('不用了，谢谢', ['不用了谢谢']).result).toBe('yes')
   })
@@ -69,6 +81,15 @@ describe('matchHeard', () => {
     expect(matchHeard('我要这个', ['我要那个']).result).toBe('nearly')
     expect(matchHeard('我要这个', ['天气很好']).result).toBe('no')
     expect(matchHeard('我要这个', []).result).toBe('no')
+  })
+
+  it('compares Spanish by its words, without accents or capitals', () => {
+    expect(matchHeard('Una mesa para dos, por favor', ['una mesa para 2 por favor']).result).toBe('yes')
+    expect(matchHeard('¿Dónde está el baño?', ['donde esta el baño']).result).toBe('yes')
+    expect(matchHeard('¿Cuál es la clave del wifi?', ['cuál es la clave del Wi-Fi']).result).toBe('yes')
+    expect(matchHeard('¿Dónde está el baño?', ['dónde está el año']).result).toBe('nearly')
+    expect(matchHeard('¿Dónde está el baño?', ['me llamo Rob']).result).toBe('no')
+    expect(matchHeard('Me llamo …', ['me llamo Rob']).result).toBe('yes')
   })
 
   it('does not mind which name is said', () => {

@@ -55,6 +55,7 @@ export const LANGUAGES: Record<Language, LanguageConfig> = {
     defaults: { words_per_day: 2, characters_per_day: 0 },
     big: 'text-2xl font-medium',
     load: async () => parseVocab((await import('../data/spanish.json')).default as unknown as RawVocab),
+    phrases: async () => (await import('../data/phrases-es')).PHRASES_ES.map(([text, meaning]) => ({ text, reading: '', meaning })),
   },
 }
 

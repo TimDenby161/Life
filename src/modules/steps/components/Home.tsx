@@ -19,7 +19,7 @@ import { AddTask } from '@/modules/dashboard/DashboardPage'
 import { useHousehold } from '@/modules/household/HouseholdProvider'
 import { useCompleteOccurrence, useOpenOccurrences, useRecentlyDone, useReopenOccurrence, useTaskCategories } from '@/modules/tasks/hooks'
 import { type StepRow, useReadingTopic, useSetReadingTopic, useSetStep, useSteps } from '../api'
-import { choresToday, isSpeakingStep, shown, stepsFor } from '../lib/home'
+import { choresToday, shown, speakingStep, stepsFor } from '../lib/home'
 
 /** Each area's icon, and the page a step there starts on. */
 const AREA: Record<string, { icon: LucideIcon; path?: string }> = {
@@ -169,8 +169,9 @@ function Step({ step, today, open, onToggle }: { step: StepRow; today: string; o
   const set = useSetStep(today)
   const { icon: Icon, path: page } = AREA[step.area] ?? { icon: Sparkles }
   const { title, minutes } = shown(step)
-  // Mandarin starts on its speaking practice, which ticks the step when it's finished.
-  const path = isSpeakingStep(step) ? '/languages?view=agent&speak=zh' : page
+  // A language starts on its speaking practice, which ticks the step when it's finished.
+  const language = speakingStep(step)
+  const path = language ? `/languages?view=agent&speak=${language}` : page
   const done = step.status === 'done'
   return (
     <li className="grid grid-cols-[minmax(0,1fr)_48px] items-center">
