@@ -1,7 +1,7 @@
 // RSS and Atom headlines from an allow-listed https host. Shared by
 // external-feed (the Feed page) and the agents function (the morning routine's
 // short headlines). Nothing is ever invented: if a feed can't answer, we say so.
-import { XMLParser } from 'npm:fast-xml-parser@4.5.0'
+import { XMLParser } from 'npm:fast-xml-parser@5.12.2'
 
 export type FeedItem = {
   id: string
