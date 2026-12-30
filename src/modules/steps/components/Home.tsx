@@ -11,6 +11,7 @@ import { Segmented } from '@/components/ui/misc'
 import { formatDayInline, toISODate } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import { useTrips } from '@/modules/agents/api'
+import { RemindersButton } from '@/modules/agents/components/RemindersButton'
 import { MorningRunSummary } from '@/modules/agents/components/MorningRunSummary'
 import { upcomingToday } from '@/modules/agents/lib/upcomingToday'
 import { inBrowser, nextTripPlan } from '@/modules/agents/lib/tripPlan'
@@ -79,6 +80,7 @@ export function Home() {
         </div>
         <Diary person={who} now={now} />
       </div>
+      <RemindersButton />
       <NextSteps person={who} today={today} />
       {who === me.id ? <Topic /> : null}
       <Chores today={today} />

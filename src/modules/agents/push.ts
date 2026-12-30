@@ -12,10 +12,12 @@ export function pushSupport(): PushSupport {
   return 'ready'
 }
 
-/** The app's service worker; there is none in `npm run dev`. */
+/** The app's service worker, once it's running: just after installing it can take a few seconds. There is none in `npm run dev`. */
 export async function workerRegistration(): Promise<ServiceWorkerRegistration> {
-  const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : undefined
-  if (!reg) throw new Error('Notifications only work in the installed app.')
+  const reg = 'serviceWorker' in navigator
+    ? await Promise.race([navigator.serviceWorker.ready, new Promise<undefined>((r) => setTimeout(() => r(undefined), 10_000))])
+    : undefined
+  if (!reg) throw new Error('Life isn’t ready for notifications yet. Close it, open it again and try once more.')
   return reg
 }
 

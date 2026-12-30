@@ -189,12 +189,13 @@ export const usePushSettings = () => {
     queryKey: agentKeys.push,
     queryFn: async () => {
       const [prefs, devices, endpoint] = await Promise.all([
-        supabase.from('user_preferences').select('briefing_push').eq('user_id', userId).maybeSingle(),
+        supabase.from('user_preferences').select('briefing_push, steps_email').eq('user_id', userId).maybeSingle(),
         supabase.from('push_subscriptions').select('endpoint'),
         thisDeviceEndpoint().catch(() => null),
       ])
       const endpoints = unwrap(devices).map((d) => d.endpoint)
-      return { on: unwrap(prefs)?.briefing_push ?? false, devices: endpoints.length, thisDevice: !!endpoint && endpoints.includes(endpoint) }
+      const mine = unwrap(prefs)
+      return { on: mine?.briefing_push ?? false, stepsEmail: mine?.steps_email ?? false, devices: endpoints.length, thisDevice: !!endpoint && endpoints.includes(endpoint) }
     },
   })
 }
