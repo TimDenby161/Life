@@ -1,7 +1,7 @@
 import { pageView } from '@/modules/agents/pageAgents'
 import type { OccurrenceWithTask } from '@/modules/tasks/api'
 import type { StepRow } from '../api'
-import { choresToday, shown, stepsFor } from './home'
+import { choresToday, isSpeakingStep, shown, stepsFor } from './home'
 
 const TODAY = '2026-12-29'
 const step = (id: string, over: Partial<StepRow> = {}) =>
@@ -20,6 +20,11 @@ describe('steps on Home', () => {
   it('knows the difference between everything put off and nothing yet', () => {
     expect(stepsFor([step('a', { status: 'skipped' })], 'rob', TODAY).cleared).toBe(true)
     expect(stepsFor([], 'rob', TODAY).cleared).toBe(false)
+  })
+  it('knows a Mandarin step from any other', () => {
+    expect(isSpeakingStep({ area: 'languages', title: 'Do today’s Mandarin speaking practice' })).toBe(true)
+    expect(isSpeakingStep({ area: 'languages', title: 'Order a coffee aloud in Spanish' })).toBe(false)
+    expect(isSpeakingStep({ area: 'holidays', title: 'Pick a Chinese city' })).toBe(false)
   })
   it('swaps in the shorter version once chosen', () => {
     const s = step('a', { shorter_title: 'Easy', shorter_minutes: 5 })

@@ -41,7 +41,7 @@ Postgres on Supabase. Migrations in `supabase/migrations/` (apply with `supabase
 | | `health_exercise_sessions` | Free-text `description`, `started_at`, `duration_minutes` |
 | | `health_periods` | `started_on`, optional `ended_on`. Tracker shown on the Health tab of a profile with `tracks_periods` (Nina; set by migration, not client-writable). |
 | Languages | `language_study` | Per person and language (`zh`, `es`); `active` says who learns what (stopping keeps settings and progress): words/characters a day, HSK start level, the jobs each part ticks off. |
-| | `language_progress` | One row per word or character a person has learned, keyed by its text; `due_on`/`interval_days` are the review schedule. The word lists themselves ship with the app. |
+| | `language_progress` | One row per word or character a person has learned, or phrase they've said aloud (`kind`), keyed by its text; `due_on`/`interval_days` are the review schedule. The word lists themselves ship with the app. |
 | Investments | `investment_holdings` | One row per holding per person: value entered by hand (no price feed), whether it's in the Pie, shares/bonds/cash, target % of the long-term mix, verdict (keep/sell/review) and why. Owner writes, both read. |
 | AI agents | `agent_settings` | Per person per agent: on/off, briefing schedule, `config` JSON (e.g. fitness goals). Owner only. |
 | | `agent_runs` | Execution history: trigger, run key (unique per agent), status, attempts, counts, LLM tokens and estimated cost, error. Read by both; written only by the service role. |

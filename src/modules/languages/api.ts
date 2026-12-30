@@ -21,12 +21,17 @@ export type StudySettings = Pick<Study, 'words_per_day' | 'characters_per_day' |
 export const languageKeys = {
   all: ['languages'] as const,
   vocab: (language: Language) => ['languages', 'vocab', language] as const,
+  phrases: (language: Language) => ['languages', 'phrases', language] as const,
   study: ['languages', 'study'] as const,
   progress: ['languages', 'progress'] as const,
 }
 
 export const useVocab = (language: Language) =>
   useQuery({ queryKey: languageKeys.vocab(language), queryFn: LANGUAGES[language].load, staleTime: Infinity, gcTime: Infinity })
+
+/** Phrases to say aloud; none for a language without speaking practice. */
+export const usePhrases = (language: Language) =>
+  useQuery({ queryKey: languageKeys.phrases(language), queryFn: async () => (await LANGUAGES[language].phrases?.()) ?? [], staleTime: Infinity, gcTime: Infinity })
 
 export const useStudy = () =>
   useQuery({ queryKey: languageKeys.study, queryFn: async () => unwrap(await supabase.from('language_study').select('*')) })
@@ -64,7 +69,7 @@ export function useSetStudying() {
 }
 
 export const useLearnItem = () =>
-  useLanguageMutation(async (h, { language, kind, item }: { language: Language; kind: Kind; item: string }) =>
+  useLanguageMutation(async (h, { language, kind, item }: { language: Language; kind: Kind | 'phrase'; item: string }) =>
     unwrap(await supabase.from('language_progress').insert({ household_id: h, language, kind, item, ...learnedSchedule(todayISO()) })),
   )
 

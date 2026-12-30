@@ -3,7 +3,7 @@
 -- Run with: npm run test:db   (requires the local stack: supabase start)
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(14);
+select plan(16);
 
 create function pg_temp.as_user(p_id uuid) returns void language plpgsql as $$
 begin
@@ -59,6 +59,14 @@ select lives_ok(
   format('insert into language_progress (household_id, language, kind, item, learned_on, due_on) values (%L, %L, %L, %L, current_date, current_date + 1)',
          current_setting('t.hh'), 'es', 'word', 'hola'),
   'Spanish words can be learned too');
+select lives_ok(
+  format('insert into language_progress (household_id, language, kind, item, learned_on, due_on) values (%L, %L, %L, %L, current_date, current_date + 1)',
+         current_setting('t.hh'), 'zh', 'phrase', '请问，地铁站在哪里'),
+  'phrases said aloud are recorded too');
+select throws_ok(
+  format('insert into language_progress (household_id, language, kind, item, learned_on, due_on) values (%L, %L, %L, %L, current_date, current_date + 1)',
+         current_setting('t.hh'), 'zh', 'sentence', '你好'),
+  '23514', null, 'only words, characters and phrases');
 select throws_ok(
   format('insert into language_study (household_id, language) values (%L, %L)', current_setting('t.hh'), 'fr'),
   '23514', null, 'only the languages the app teaches');

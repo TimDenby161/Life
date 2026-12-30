@@ -20,6 +20,9 @@ export function stepsFor(rows: readonly StepRow[], person: string, today: ISODat
 export const shown = (s: StepRow) =>
   s.shorter && s.shorter_title ? { title: s.shorter_title, minutes: s.shorter_minutes ?? s.minutes } : { title: s.title, minutes: s.minutes }
 
+/** A Mandarin step: it starts on the speaking practice, and finishing that ticks it. */
+export const isSpeakingStep = (s: Pick<StepRow, 'area' | 'title'>) => s.area === 'languages' && /mandarin|chinese/i.test(s.title)
+
 export const CHORES_A_DAY = 3
 
 /**

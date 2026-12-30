@@ -1,4 +1,5 @@
 // The languages the app teaches. Word lists load on demand (a few hundred KB each).
+import type { Phrase } from './speaking'
 import { type Kind, parseVocab, type RawVocab, type Vocab } from './vocab'
 
 export type Language = 'zh' | 'es'
@@ -19,6 +20,8 @@ export type LanguageConfig = {
   /** Large type for characters, smaller for Spanish words that can be long. */
   big: string
   load: () => Promise<Vocab>
+  /** Phrases to say aloud, for a language with speaking practice. */
+  phrases?: () => Promise<Phrase[]>
 }
 
 const SPANISH_BANDS = ['Top 250', '251–500', '501–1,000', '1,001–2,000', '2,001–3,500', '3,501–5,000']
@@ -37,6 +40,7 @@ export const LANGUAGES: Record<Language, LanguageConfig> = {
     defaults: { words_per_day: 3, characters_per_day: 2 },
     big: 'text-4xl',
     load: async () => parseVocab((await import('../data/hsk.json')).default as unknown as RawVocab),
+    phrases: async () => (await import('../data/phrases-zh')).PHRASES_ZH.map(([text, reading, meaning]) => ({ text, reading, meaning })),
   },
   es: {
     name: 'Spanish',

@@ -43,12 +43,25 @@ function holdMedia() {
 }
 const releaseMedia = () => silence?.pause()
 
+/** Tells iPhone what the page is about to do with sound: it can't use the microphone while set to playback. */
+export function soundFor(type: 'playback' | 'play-and-record') {
+  const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession
+  if (session) session.type = type
+}
+
+/** Stops whatever is being said, e.g. before listening. */
+export function hush() {
+  if (!canSpeak()) return
+  current = null
+  releaseMedia()
+  window.speechSynthesis.cancel()
+}
+
 export function speak(text: string, lang = 'zh-CN') {
   if (!canSpeak()) return
   const synth = window.speechSynthesis
   // iPhone (Safari 17+): play as media, so the silent switch doesn't mute speech. Ignored elsewhere.
-  const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession
-  if (session) session.type = 'playback'
+  soundFor('playback')
   // Started inside the tap, which iOS requires before media can play.
   holdMedia()
 

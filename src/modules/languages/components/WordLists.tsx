@@ -1,5 +1,6 @@
 import { RotateCcw } from 'lucide-react'
 import { useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { ErrorState, ListSkeleton } from '@/components/states'
 import { Button } from '@/components/ui/button'
@@ -9,7 +10,8 @@ import { todayISO } from '@/lib/dates'
 import { getErrorMessage } from '@/lib/errors'
 import { useUserId } from '@/modules/auth/AuthProvider'
 import { type Language, type Progress, useProgress, useReviewAgain, useVocab } from '../api'
-import { LANGUAGES } from '../lib/languages'
+import { isLanguage, LANGUAGES } from '../lib/languages'
+import { Speaking } from './Speaking'
 
 type List = 'known' | 'wrong'
 
@@ -31,7 +33,7 @@ function Words({ language }: { language: Language }) {
   if (progress.error ?? vocab.error) return <ErrorState error={progress.error ?? vocab.error} onRetry={() => { void progress.refetch(); void vocab.refetch() }} />
   if (progress.isPending || vocab.isPending) return <ListSkeleton rows={6} />
 
-  const mine = progress.data.filter((p) => p.user_id === me && p.language === language)
+  const mine = progress.data.filter((p) => p.user_id === me && p.language === language && p.kind !== 'phrase')
   const known = mine.filter((p) => p.lapses === 0).sort((a, b) => b.learned_on.localeCompare(a.learned_on))
   const wrong = mine.filter((p) => p.lapses > 0).sort((a, b) => b.lapses - a.lapses || a.item.localeCompare(b.item))
   const rows = list === 'known' ? known : wrong
@@ -85,9 +87,12 @@ function Words({ language }: { language: Language }) {
   )
 }
 
-/** The Languages page's first view: Spanish and Mandarin, each with the words you know and the ones you've got wrong. Studying is under Details. */
+/** The Languages page's first view: Spanish and Mandarin, each with its speaking practice (Mandarin), the words you know and the ones you've got wrong. Studying is under Details. */
 export function WordLists() {
-  const [language, setLanguage] = useState<Language>('es')
+  // Home's Mandarin step arrives with ?speak=zh, which opens its speaking practice.
+  const [params] = useSearchParams()
+  const asked = params.get('speak')
+  const [language, setLanguage] = useState<Language>(isLanguage(asked) ? asked : 'es')
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-2 md:max-w-2xl">
       <Segmented
@@ -100,6 +105,7 @@ export function WordLists() {
           { value: 'zh', label: LANGUAGES.zh.name },
         ]}
       />
+      {LANGUAGES[language].phrases ? <Speaking key={`speaking-${language}`} language={language} /> : null}
       <Words key={language} language={language} />
     </div>
   )

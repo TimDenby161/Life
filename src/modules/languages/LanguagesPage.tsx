@@ -65,7 +65,7 @@ export default function LanguagesPage() {
 
   const today = todayISO()
   const rows = useMemo(
-    () => (progress.data ?? []).filter((p) => p.user_id === personId && p.language === language),
+    () => (progress.data ?? []).filter((p) => p.user_id === personId && p.language === language && p.kind !== 'phrase'),
     [progress.data, personId, language],
   )
   const learned = useMemo(
