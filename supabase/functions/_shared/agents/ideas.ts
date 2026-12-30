@@ -116,6 +116,8 @@ export type AreaSource = {
   mealsPlanned: number
   /** The tasks Claude added before that are still open, so it doesn't repeat them. */
   openIdeas: { assignee_id: string | null; needs_both: boolean; ai_area: string; title: string }[]
+  /** Bucket list places starred for a year and not done yet. */
+  places?: { name: string; year: number }[]
   /** Goals from the Goals page; owner_id null = together. */
   goals: { owner_id: string | null; area: string; goal: string; top: boolean; target?: string | null }[]
 }
@@ -183,9 +185,9 @@ export function areaFacts(src: AreaSource, person: string, today: ISODate): Reco
       `Guests on the list: ${w.guests}`,
     ],
     meals: [`Meals planned for the next 7 days: ${src.mealsPlanned}`],
-    holidays: trips.length
+    holidays: [...(trips.length
       ? trips.slice(0, 5).map((t) => `${t.name}: ${day(t.starts_on, today)}${t.ends_on ? ` to ${day(t.ends_on, today)}` : ''} (${t.confirmed ? 'going' : 'an idea'})`)
-      : ['No upcoming trips in the app'],
+      : ['No upcoming trips in the app']), ...(src.places?.length ? [`On the bucket list, not done yet: ${src.places.slice(0, 12).map((p) => `${p.name} (${p.year})`).join(', ')}`] : [])],
     shopping: toBuy.length
       ? [`On the shopping list: ${toBuy.length}`, ...(soonest ? [`Needed soonest: ${soonest.name} (${day(soonest.by!, today)})`] : [])]
       : ['The shopping list is empty'],

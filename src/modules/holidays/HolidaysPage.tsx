@@ -19,6 +19,7 @@ import { inBrowser } from '@/modules/agents/lib/tripPlan'
 import { dates, ITEMS, NEXT, STATUS_TEXT } from '@/modules/agents/components/Trips'
 import { type TripBookingRow, type TripRow, useDeleteTrip, useDeleteTripBooking, useSaveTrip, useSaveTripBooking, useTripBookings, useTrips } from '@/modules/agents/api'
 import type { ItemStatus } from '../../../supabase/functions/_shared/agents/travel.ts'
+import { BucketList } from './BucketList'
 import { byDate, type TodoItem, todoItems, type Urgency, URGENCY_LABELS, urgency } from './lib/todo'
 
 const onError = (e: unknown) => toast.error(getErrorMessage(e))
@@ -300,7 +301,7 @@ function TodoList({ trips, bookings }: { trips: TripRow[]; bookings: TripBooking
   )
 }
 
-const TABS = ['planned', 'todo'] as const
+const TABS = ['planned', 'todo', 'bucket'] as const
 type Tab = (typeof TABS)[number]
 
 /**
@@ -336,6 +337,7 @@ export default function HolidaysPage() {
         <TabsList>
           <TabsTrigger value="planned">Planned</TabsTrigger>
           <TabsTrigger value="todo">Todo{toBook ? ` · ${toBook}` : ''}</TabsTrigger>
+          <TabsTrigger value="bucket">Bucket list</TabsTrigger>
         </TabsList>
         {trips.error ? (
           <div className="mt-4"><ErrorState error={trips.error} onRetry={() => void trips.refetch()} /></div>
@@ -356,6 +358,9 @@ export default function HolidaysPage() {
             </TabsContent>
             <TabsContent value="todo">
               <TodoList trips={trips.data} bookings={bookings.data ?? []} />
+            </TabsContent>
+            <TabsContent value="bucket">
+              <BucketList />
             </TabsContent>
           </>
         )}

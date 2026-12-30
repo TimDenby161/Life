@@ -31,7 +31,7 @@ describe('agents Edge Function', () => {
       'financial_accounts', 'account_balance_history', 'financial_transactions', 'renewals', 'trips', 'career_goals', 'calendar_integrations', 'feed_sources',
       'savings_goals', 'savings_pots', 'health_measurements', 'takeaways', 'people', 'wedding_venues',
       // Daily ideas (loadAreas): names and dates only.
-      'wants', 'task_subtasks', 'tt_sessions', 'hustles', 'meals', 'life_goals',
+      'wants', 'task_subtasks', 'tt_sessions', 'hustles', 'meals', 'life_goals', 'places',
       // Home's next steps.
       'next_steps',
     ])

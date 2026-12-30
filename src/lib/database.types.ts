@@ -2492,6 +2492,53 @@ export type Database = {
           },
         ]
       }
+      places: {
+        Row: {
+          area: string
+          created_at: string
+          created_by: string | null
+          done: boolean
+          household_id: string
+          id: string
+          name: string
+          sort_order: number
+          updated_at: string
+          year: number | null
+        }
+        Insert: {
+          area: string
+          created_at?: string
+          created_by?: string | null
+          done?: boolean
+          household_id: string
+          id?: string
+          name: string
+          sort_order?: number
+          updated_at?: string
+          year?: number | null
+        }
+        Update: {
+          area?: string
+          created_at?: string
+          created_by?: string | null
+          done?: boolean
+          household_id?: string
+          id?: string
+          name?: string
+          sort_order?: number
+          updated_at?: string
+          year?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "places_household_id_fkey"
+            columns: ["household_id"]
+            isOneToOne: false
+            referencedRelation: "households"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           avatar_color: string
