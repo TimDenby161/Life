@@ -328,9 +328,12 @@ export default function HolidaysPage() {
         title="Holidays"
         description={going.length ? `${money(total)} for the ${going.length} you’re going on · ${money(paid)} paid` : undefined}
         actions={
-          <Button size="sm" onClick={() => setEditing(toForm())}>
-            <Plus /> Add
-          </Button>
+          // The bucket list has its own Add.
+          tab === 'bucket' ? null : (
+            <Button size="sm" onClick={() => setEditing(toForm())}>
+              <Plus /> Add
+            </Button>
+          )
         }
       />
       <Tabs value={tab} onValueChange={(v) => setParams((p) => { p.set('tab', v); return p }, { replace: true })} className="md:max-w-2xl">
