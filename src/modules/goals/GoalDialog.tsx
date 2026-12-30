@@ -135,6 +135,7 @@ export function GoalDialog({ goal, sortOrder, counts, onClose }: {
               <Field label="Job" htmlFor="goal-job">
                 <NativeSelect id="goal-job" required value={form.task_id} onChange={(e) => set({ task_id: e.target.value })}>
                   <option value="">Choose…</option>
+                  {form.task_id && !jobs.some(([id]) => id === form.task_id) ? <option value={form.task_id}>The job it has now</option> : null}
                   {jobs.map(([id, title]) => <option key={id} value={id}>{title}</option>)}
                 </NativeSelect>
               </Field>
