@@ -25,6 +25,9 @@ export const shown = (s: StepRow) =>
 export const speakingStep = (s: Pick<StepRow, 'area' | 'title'>): Language | null =>
   s.area === 'languages' ? (LANGUAGE_IDS.find((l) => LANGUAGES[l].jobPattern.test(s.title)) ?? null) : null
 
+/** What to say when there's no trip to look forward to. */
+export const greeting = (hour: number) => (hour < 12 ? 'Morning' : hour < 18 ? 'Afternoon' : 'Evening')
+
 export const CHORES_A_DAY = 3
 
 /**

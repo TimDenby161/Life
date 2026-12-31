@@ -32,6 +32,20 @@
   /* Chart palette: validated categorical order (dataviz reference palette),
      checked against the card surface with validate_palette.js. Slots 3-5 are
      < 3:1 on light cards, so charts using them carry visible labels. */
+  /* Home: one colour an area, dark enough for a white icon, and the trip picture. The same in the dark. */
+  --area-indigo: #4a47c9;
+  --area-green: #1a7350;
+  --area-pink: #b52a6b;
+  --area-amber: #b4500b;
+  --area-blue: #1d64ad;
+  --area-purple: #7a3fb0;
+  --area-teal: #0c7078;
+  --area-red: #b8322a;
+  --scene-sky: #ffd9a8;
+  --scene-sun: #fff3d6;
+  --scene-far: #e88f6c;
+  --scene-near: #b85a5e;
+  --scene-ink: #40181c;
   --chart-1: #2a78d6;
   --chart-2: #eb6834;
   --chart-3: #1baf7a;
@@ -96,6 +110,19 @@
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-success: var(--success);
+  --color-area-indigo: var(--area-indigo);
+  --color-area-green: var(--area-green);
+  --color-area-pink: var(--area-pink);
+  --color-area-amber: var(--area-amber);
+  --color-area-blue: var(--area-blue);
+  --color-area-purple: var(--area-purple);
+  --color-area-teal: var(--area-teal);
+  --color-area-red: var(--area-red);
+  --color-scene-sky: var(--scene-sky);
+  --color-scene-sun: var(--scene-sun);
+  --color-scene-far: var(--scene-far);
+  --color-scene-near: var(--scene-near);
+  --color-scene-ink: var(--scene-ink);
   --color-warning: var(--warning);
   --color-border: var(--border);
   --color-input: var(--input);
