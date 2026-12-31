@@ -13,7 +13,7 @@ import { useSetStep, useSteps } from '@/modules/steps/api'
 import { speakingStep } from '@/modules/steps/lib/home'
 import { type Language, type Progress, useLearnItem, usePhrases, useProgress, useReviewItem } from '../api'
 import { LANGUAGES } from '../lib/languages'
-import { canRecognise, canRecord, ListenError, type Listening, recognise, record } from '../lib/listen'
+import { canRecognise, canRecord, installed, ListenError, type Listening, recognise, record } from '../lib/listen'
 import { daysSpoken, matchHeard, type Phrase, speakingToday } from '../lib/speaking'
 import { canSpeak, hush, soundFor, speak } from '../lib/speech'
 
@@ -136,10 +136,11 @@ function SpeakingDialog({ language, turns, onClose }: { language: Language; turn
       if (recognises) setRecognises(false)
       setSaid({
         kind: 'problem',
-        text: blocked
-          ? 'The microphone is off for this site. Allow it in your phone’s settings, or say it aloud and mark yourself.'
-          : recognises && canRecord()
-            ? 'Your phone can’t check speech here. Tap again to record yourself and compare.'
+        // A refusal to check speech says nothing about the microphone: iPhones refuse it in an app on the Home Screen.
+        text: recognises && canRecord()
+          ? `${installed() ? 'Your phone won’t check speech in the Home Screen app. Open Life in Safari or Chrome for that, or tap' : 'Your phone won’t check speech here. Tap'} again to record yourself and compare.`
+          : blocked
+            ? 'The microphone is off for this site. Allow it in your phone’s settings, or say it aloud and mark yourself.'
             : 'Your phone can’t record here. Say it aloud and mark yourself.',
       })
     } finally {

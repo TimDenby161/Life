@@ -23,6 +23,8 @@ const recognition = () => {
 }
 
 export const canRecognise = () => typeof window !== 'undefined' && !!recognition()
+/** Opened from the Home Screen icon rather than in a browser. */
+export const installed = () => window.matchMedia('(display-mode: standalone)').matches
 export const canRecord = () => typeof MediaRecorder !== 'undefined' && !!navigator.mediaDevices?.getUserMedia
 
 /** blocked: the microphone was refused. unavailable: this phone or browser can't do it. */
